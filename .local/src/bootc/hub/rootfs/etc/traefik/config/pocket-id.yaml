@@ -1,0 +1,29 @@
+# Traefik serves the hub over TLS on the websecure entry point (see
+# traefik.yaml); these routes expose the two Pocket ID instances under
+# https://id.vinkies.net and https://id.local.localhost, proxying to their
+# loopback HTTP listeners. Each host has its own instance because Pocket ID
+# builds redirects and binds passkeys to APP_URL, which is a single origin.
+http:
+  routers:
+    pocket-id:
+      rule: "Host(`id.vinkies.net`)"
+      entryPoints:
+      - websecure
+      service: pocket-id-public
+
+    pocket-id-local:
+      rule: "Host(`id.local.localhost`)"
+      entryPoints:
+      - websecure
+      service: pocket-id-local
+
+  services:
+    pocket-id-public:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:1411"
+
+    pocket-id-local:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:1412"

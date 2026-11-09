@@ -1,0 +1,61 @@
+[Unit]
+Description=Pocket ID OIDC provider (%i)
+Documentation=https://docs.pocket-id.org
+After=network-online.target
+Wants=network-online.target
+# Restart when the instance's config baked into the image is replaced on disk.
+X-Restart-Triggers=/etc/pocket-id/%i.env
+
+[Service]
+# Each instance (public, local) has its own APP_URL, port and state under
+# /var/lib/pocket-id/<instance>; see /etc/pocket-id/<instance>.env.
+EnvironmentFile=/etc/pocket-id/%i.env
+WorkingDirectory=/var/lib/pocket-id/%i
+# Point HOME at the instance's writable state directory; the passwd home
+# (/var/lib/pocket-id) is only a parent created by systemd and may be owned
+# by root.
+Environment=HOME=/var/lib/pocket-id/%i
+StateDirectory=pocket-id/%i
+StateDirectoryMode=0750
+
+# Pocket ID encrypts its token signing keys with ENCRYPTION_KEY(_FILE) and
+# cannot start without one. Generate it on first boot instead of baking it
+# into the image, where it would be shared by every deployment. base64 -w 0
+# leaves out the trailing newline: Pocket ID reads the file as-is.
+ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/encryption-key || \
+    { umask 077; head -c 32 /dev/urandom | base64 -w 0 > /var/lib/pocket-id/%i/encryption-key; }'
+
+ExecStart=/usr/local/bin/pocket-id
+Restart=on-failure
+RestartSec=5
+
+User=pocket-id
+Group=pocket-id
+# StateDirectory makes /var/lib/pocket-id/%i writable despite
+# ProtectSystem=strict; the service needs nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RemoveIPC=true
+UMask=0077
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target
