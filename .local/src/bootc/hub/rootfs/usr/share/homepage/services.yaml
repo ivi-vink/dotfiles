@@ -6,6 +6,10 @@
         href: https://hub.vinkies.net/calendar
         description: Radicale CalDAV/CardDAV
         icon: radicale.png
+    - Todo:
+        href: https://vikunja.vinkies.net
+        description: Vikunja to-do lists
+        icon: vikunja.png
     - VPN:
         href: https://headscale.vinkies.net
         description: Headscale (Tailscale) control server
@@ -15,6 +19,10 @@
         href: https://hub.local.localhost/calendar
         description: Radicale CalDAV/CardDAV
         icon: radicale.png
+    - Todo:
+        href: https://vikunja.local.localhost
+        description: Vikunja to-do lists
+        icon: vikunja.png
     - VPN:
         href: https://headscale.local.localhost
         description: Headscale (Tailscale) control server

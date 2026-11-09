@@ -1,0 +1,62 @@
+[Unit]
+Description=Vikunja todo app
+Documentation=https://vikunja.io/docs
+After=network-online.target
+Wants=network-online.target
+# Restart when the config baked into the image is replaced on disk.
+X-Restart-Triggers=/etc/vikunja/config.yml
+
+[Service]
+ExecStart=/usr/local/bin/vikunja web --config /etc/vikunja/config.yml
+Restart=on-failure
+RestartSec=5
+
+User=vikunja
+Group=vikunja
+WorkingDirectory=/var/lib/vikunja
+# StateDirectory creates /var/lib/vikunja owned by the service account when
+# the unit starts; the bootc image must not bake state directories (bootc
+# lint: var-tmpfiles, sysusers; see usr/lib/sysusers.d/vikunja.conf).
+StateDirectory=vikunja
+StateDirectoryMode=0750
+# Keeps the SQLite database and stored files private to the service user.
+UMask=0077
+# Mitigates CVE-2026-98432 (kernel IPv4 TCP use-after-free) by disabling MPTCP
+# on Vikunja's listen sockets. Remove once the host kernel is patched.
+Environment=GODEBUG=multipathtcp=0
+
+# Hardening mirrors the upstream packaged unit
+# (vikunja-v2.8.0-x86_64.rpm), with ProtectSystem=strict added so only the
+# state directory is writable.
+NoNewPrivileges=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+PrivateDevices=true
+PrivateMounts=true
+PrivateTmp=true
+ProcSubset=pid
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vikunja
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Return ENOSYS instead of killing the process when a syscall is not in the
+# allowlist. Syscalls newer than systemd's table can never be allowlisted, so
+# killing breaks runtimes that probe for them on new kernels (#3252).
+SystemCallErrorNumber=ENOSYS
+
+[Install]
+WantedBy=multi-user.target

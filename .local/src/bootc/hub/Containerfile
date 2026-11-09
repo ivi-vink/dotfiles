@@ -8,10 +8,17 @@ FROM docker.io/traefik:v3 AS traefik
 # because headscale's config format moves between releases.
 FROM ghcr.io/juanfont/headscale:v0.29.6 AS headscale
 
+
 # Pocket ID (the passkey-only OIDC provider) ships as a single static Go
 # binary too. Pin the exact version like Headscale: v3 is a UI rewrite, and
 # a rebuild should not silently pick up a new major.
 FROM ghcr.io/pocket-id/pocket-id:v2.19.2 AS pocket-id
+
+# Vikunja bundles its frontend into one statically linked Go binary, so take
+# it from the official scratch-based image. The version is pinned because
+# Vikunja runs database migrations on start.
+FROM docker.io/vikunja/vikunja:2.8.0 AS vikunja
+
 
 FROM quay.io/almalinuxorg/almalinux-bootc:10
 
@@ -43,9 +50,10 @@ RUN dnf -y install epel-release && \
 COPY --from=traefik --chown=root:root /usr/local/bin/traefik /usr/local/bin/traefik
 COPY --from=headscale --chown=root:root /ko-app/headscale /usr/local/bin/headscale
 COPY --from=pocket-id --chown=root:root /app/pocket-id /usr/local/bin/pocket-id
+COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/local/bin/vikunja
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
-# the Radicale, Headscale and Pocket ID configs and the systemd units under
+# the Radicale, Headscale and Vikunja configs and the systemd units under
 # rootfs/.
 COPY rootfs/ /
 
@@ -57,7 +65,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # instances (public and local origins; see etc/pocket-id/*.env) with the
 # system. podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
-RUN systemctl enable radicale traefik headscale homepage \
+RUN systemctl enable radicale traefik headscale vikunja homepage \
     pocket-id@public pocket-id@local podman.socket duplicity-backup.timer
 
 # https://bootc-dev.github.io/bootc/bootc-images.html#standard-metadata-for-bootc-compatible-images

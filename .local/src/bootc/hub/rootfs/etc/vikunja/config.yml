@@ -1,0 +1,33 @@
+# Vikunja configuration for the hub. Only settings that differ from (or are
+# required by) the upstream defaults are set; see the config.yml.sample in the
+# Vikunja sources. The version is pinned in the Containerfile because Vikunja
+# runs database migrations on start.
+
+service:
+  # The URL users reach Vikunja at. Required while CORS is enabled (the
+  # default); also used in emails and links.
+  publicurl: https://vikunja.vinkies.net
+
+  # Loopback listener only; Traefik terminates TLS in front and proxies here
+  # (see etc/traefik/config/vikunja.yaml).
+  interface: 127.0.0.1:3456
+
+  # State (SQLite database, uploaded files, logs) lives in /var/lib/vikunja,
+  # created and owned by the systemd unit's StateDirectory= directive. /opt
+  # and /etc are immutable image content under bootc.
+  rootpath: /var/lib/vikunja
+
+  # Trust Traefik's X-Forwarded-For header for client IPs (rate limiting and
+  # logs); the only proxy in front of Vikunja is Traefik on loopback.
+  ipextractionmethod: xff
+  trustedproxies: 127.0.0.1/32
+
+database:
+  type: sqlite
+  path: /var/lib/vikunja/vikunja.db
+
+files:
+  basepath: /var/lib/vikunja/files
+
+log:
+  path: /var/lib/vikunja/logs
