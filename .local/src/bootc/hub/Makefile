@@ -69,6 +69,7 @@ SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
 # CA:FALSE: browsers reject a trusted root served as the server certificate.
 CERT_DIR    ?= rootfs/etc/traefik/certs
 CERT_DOMAIN ?= local.localhost
+CERT_PUBLIC_DOMAIN ?= vinkies.net
 VM_CERT_DIR ?= $(CERT_DIR:rootfs%=%)
 CERT_DAYS   ?= 3650
 BCRYPT_COST ?= 12
@@ -79,21 +80,27 @@ ROOTFS_DIR ?= rootfs
 .PHONY: build qcow2 run up down virt-install portforward trust-cert \
 	install-remote install-exo sos-upload sos-public sos-private passwd secrets clean
 
-# Generated once, so a certificate clients already trust stays valid.
-$(CERT_DIR):
-	mkdir -p $@
-	openssl req -x509 -newkey rsa:4096 -sha256 -nodes \
+# Generated once, so a certificate clients already trust stays valid. The key
+# is committed only sops-encrypted; delete $(SECRET_CERT_KEY) to rotate.
+SECRET_CERT_KEY ?= $(SECRET_DIR)/$(CERT_DIR:rootfs/%=%)/root.key
+$(SECRET_CERT_KEY):
+	mkdir -p $(CERT_DIR) $(@D)
+	(umask 077 && openssl req -x509 -newkey rsa:4096 -sha256 -nodes \
 		-keyout $(CERT_DIR)/root.key \
 		-out $(CERT_DIR)/root.crt \
 		-days $(CERT_DAYS) \
 		-subj "/CN=$(CERT_DOMAIN)" \
-		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN)" \
+		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PUBLIC_DOMAIN)" \
 		-addext "basicConstraints=critical,CA:FALSE" \
 		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
-		-addext "extendedKeyUsage=serverAuth"
-	chmod 600 $(CERT_DIR)/root.key
+		-addext "extendedKeyUsage=serverAuth")
+	cp $(CERT_DIR)/root.key $@
+	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
 
-build: $(CERT_DIR)
+$(CERT_DIR)/root.key: $(SECRET_CERT_KEY)
+	(umask 077 && sops --decrypt $< > $@)
+
+build: $(CERT_DIR)/root.key
 	$(PODMAN) build --platform $(PLATFORM) -f Containerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
 output/blueprint.toml:
