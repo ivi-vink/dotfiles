@@ -1,13 +1,15 @@
 [Unit]
 Description=Headscale coordination server
 Documentation=https://headscale.net
-After=network-online.target
-Wants=network-online.target
+After=network-online.target pocket-id-controller@public.service
+Wants=network-online.target pocket-id-controller@public.service
 # Restart when the config baked into the image is replaced on disk.
 X-Restart-Triggers=/etc/headscale/config.yaml
 
 [Service]
 ExecStart=/usr/local/bin/headscale serve
+# The Pocket ID client secret (oidc.client_secret_path in config.yaml).
+LoadCredential=client-secret:/var/lib/pocket-id-controller/public/headscale.secret
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5

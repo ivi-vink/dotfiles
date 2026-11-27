@@ -19,6 +19,17 @@ FROM ghcr.io/pocket-id/pocket-id:v2.19.2 AS pocket-id
 # Vikunja runs database migrations on start.
 FROM docker.io/vikunja/vikunja:2.8.0 AS vikunja
 
+# OAuth2 Proxy (forward auth for Homepage) is another static Go binary.
+FROM quay.io/oauth2-proxy/oauth2-proxy:v7.15.6 AS oauth2-proxy
+
+# The Pocket ID client controller (pocket-id-controller/), a Gleam program
+# exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
+# newer than the Erlang RPM installed below. Dependencies are pinned by
+# manifest.toml.
+FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine AS pocket-id-controller
+COPY pocket-id-controller/ /src/
+RUN cd /src && gleam test && gleam export erlang-shipment
+
 
 FROM quay.io/almalinuxorg/almalinux-bootc:10
 
@@ -36,8 +47,15 @@ FROM quay.io/almalinuxorg/almalinux-bootc:10
 # lint: nonempty-run-tmp, var-tmpfiles). The radicale user is removed from
 # /etc/passwd & co. again: it is created at boot by systemd-sysusers instead
 # (bootc lint: sysusers; see rootfs/usr/lib/sysusers.d/radicale.conf).
-RUN dnf -y install epel-release && \
-    dnf -y install radicale3 podman-compose python3-pip gnupg2 && \
+# Erlang (for pocket-id-controller) is in neither AlmaLinux 10 nor EPEL 10:
+# take RabbitMQ's zero-dependency el10 build, pinned by checksum.
+ARG ERLANG_RPM=https://github.com/rabbitmq/erlang-rpm/releases/download/v29.1.3/erlang-29.1.3-1.el10.x86_64.rpm
+ARG ERLANG_SHA256=af5b775a6c023f9a5f1659fc445055e2db5650f3d07774534d0d8643909016dc
+RUN curl -fsSL -o /tmp/erlang.rpm "$ERLANG_RPM" && \
+    echo "$ERLANG_SHA256  /tmp/erlang.rpm" | sha256sum -c && \
+    dnf -y install epel-release && \
+    dnf -y install radicale3 podman-compose python3-pip gnupg2 /tmp/erlang.rpm && \
+    rm /tmp/erlang.rpm && \
     python3 -m pip install --break-system-packages --no-cache-dir \
         --no-deps duplicity==3.2.1 && \
     python3 -m pip install --break-system-packages --no-cache-dir \
@@ -51,6 +69,8 @@ COPY --from=traefik --chown=root:root /usr/local/bin/traefik /usr/local/bin/trae
 COPY --from=headscale --chown=root:root /ko-app/headscale /usr/local/bin/headscale
 COPY --from=pocket-id --chown=root:root /app/pocket-id /usr/local/bin/pocket-id
 COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/local/bin/vikunja
+COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/local/bin/oauth2-proxy
+COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
 # the Radicale, Headscale and Vikunja configs and the systemd units under
@@ -61,12 +81,15 @@ COPY rootfs/ /
 # The traefik group is applied at boot (rootfs/usr/lib/tmpfiles.d/traefik.conf).
 RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 
-# Start Traefik, Radicale, Headscale, Homepage and the two Pocket ID
-# instances (public and local origins; see etc/pocket-id/*.env) with the
-# system. podman.socket gives Homepage read access to the container list
+# Start Traefik, Radicale, Headscale, Homepage, the two Pocket ID
+# instances (public and local origins; see etc/pocket-id/*.env), the
+# controller that registers the OIDC clients with the public one, and the
+# oauth2-proxy forward auth in front of Homepage with the system.
+# podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
 RUN systemctl enable radicale traefik headscale vikunja homepage \
-    pocket-id@public pocket-id@local podman.socket duplicity-backup.timer
+    pocket-id@public pocket-id@local pocket-id-controller@public oauth2-proxy \
+    podman.socket duplicity-backup.timer
 
 # https://bootc-dev.github.io/bootc/bootc-images.html#standard-metadata-for-bootc-compatible-images
 LABEL containers.bootc 1

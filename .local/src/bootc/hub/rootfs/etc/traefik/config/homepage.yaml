@@ -1,21 +1,26 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
 # traefik.yaml); this route exposes Homepage as the dashboard for the hub
-# hosts and proxies to its podman-published loopback listener. Homepage
-# handles its own authentication, so unlike Radicale no basicAuth middleware
-# is needed. The radicale routers have longer rules (Host && PathPrefix), so
-# they keep winning for /calendar.
+# hosts and proxies to its podman-published loopback listener. The
+# forward-auth middleware (oauth2-proxy.yaml) signs visitors in through
+# Pocket ID before they reach Homepage. The radicale and oauth2 routers have
+# longer rules (Host && PathPrefix), so they keep winning for /calendar
+# (Traefik basicAuth) and /oauth2.
 http:
   routers:
     homepage:
       rule: "Host(`hub.vinkies.net`)"
       entryPoints:
       - websecure
+      middlewares:
+      - forward-auth
       service: homepage-local
 
     homepage-local:
       rule: "Host(`hub.local.localhost`)"
       entryPoints:
       - websecure
+      middlewares:
+      - forward-auth
       service: homepage-local
 
   services:

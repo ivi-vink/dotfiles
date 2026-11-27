@@ -1,0 +1,2 @@
+# Local Gleam build output; the image builds the controller from source.
+/pocket-id-controller/build

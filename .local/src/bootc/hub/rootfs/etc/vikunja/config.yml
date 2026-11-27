@@ -31,3 +31,20 @@ files:
 
 log:
   path: /var/lib/vikunja/logs
+
+# Sign in with Pocket ID (id.vinkies.net) next to local accounts. The client
+# "vikunja" and its secret are registered by pocket-id-controller@public
+# (etc/pocket-id-controller/public/vikunja.json); vikunja.service loads the
+# secret as a systemd credential. The provider key "pocketid" is part of the
+# callback URL, /auth/openid/pocketid, and must not contain underscores
+# (they separate VIKUNJA_AUTH_OPENID_PROVIDERS_* env keys).
+auth:
+  openid:
+    enabled: true
+    providers:
+      pocketid:
+        name: Pocket ID
+        authurl: https://id.vinkies.net
+        clientid: vikunja
+        clientsecret:
+          file: ${CREDENTIALS_DIRECTORY}/client-secret

@@ -70,3 +70,21 @@ policy:
 #   headscale preauthkeys create --user ivi
 unix_socket: /var/run/headscale/headscale.sock
 unix_socket_permission: "0770"
+
+# Sign nodes in with Pocket ID (id.vinkies.net). The client "headscale" and
+# its secret are registered by pocket-id-controller@public
+# (etc/pocket-id-controller/public/headscale.json); headscale.service loads
+# the secret as a systemd credential. Pre-auth keys keep working.
+oidc:
+  issuer: https://id.vinkies.net
+  client_id: headscale
+  client_secret_path: ${CREDENTIALS_DIRECTORY}/client-secret
+  pkce:
+    enabled: true
+    method: S256
+  # Pocket ID does not verify email addresses by default; its users are
+  # created by the admin, so trust them as they are.
+  email_verified_required: false
+  # Keep the tailnet's control plane up when Pocket ID is down; only the
+  # OIDC login is unavailable then.
+  only_start_if_oidc_is_available: false

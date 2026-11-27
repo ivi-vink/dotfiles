@@ -24,6 +24,10 @@ StateDirectoryMode=0750
 # leaves out the trailing newline: Pocket ID reads the file as-is.
 ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/encryption-key || \
     { umask 077; head -c 32 /dev/urandom | base64 -w 0 > /var/lib/pocket-id/%i/encryption-key; }'
+# Likewise the admin API key of pocket-id-controller@%i.service, used when
+# the instance's env file sets STATIC_API_KEY_FILE.
+ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/static-api-key || \
+    { umask 077; head -c 32 /dev/urandom | base64 -w 0 > /var/lib/pocket-id/%i/static-api-key; }'
 
 ExecStart=/usr/local/bin/pocket-id
 Restart=on-failure

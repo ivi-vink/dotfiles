@@ -1,0 +1,6 @@
+{
+  "id": "headscale",
+  "name": "Headscale",
+  "callbackURLs": ["https://headscale.vinkies.net/oidc/callback"],
+  "pkceEnabled": true
+}

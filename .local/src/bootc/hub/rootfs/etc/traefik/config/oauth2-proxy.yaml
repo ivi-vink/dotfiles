@@ -1,0 +1,46 @@
+# Traefik Forward Auth backed by OAuth2 Proxy (oauth2-proxy.service), which
+# signs hub visitors in through Pocket ID over OIDC. Pocket ID has no
+# forward auth endpoint of its own, so oauth2-proxy is the OIDC client in
+# front of services that cannot do OIDC themselves (see the "Proxy
+# services" guide in the Pocket ID docs).
+#
+# The forward-auth middleware is attached to individual routers; add it to
+# a router's middlewares to protect the service. Unauthenticated requests
+# are redirected to /oauth2/start on the same host, which the routers below
+# forward to oauth2-proxy; it sends the browser to Pocket ID's sign-in page
+# and stores the session in a cookie on the /oauth2/callback URL. Both
+# callback URLs are registered by pocket-id-controller@public
+# (etc/pocket-id-controller/public/oauth2-proxy.json).
+http:
+  middlewares:
+    forward-auth:
+      forwardAuth:
+        # The bare root (not /oauth2/auth): unauthenticated requests get a
+        # redirect to the sign-in flow, authenticated ones are answered
+        # with 202 by the static://202 upstream (see oauth2-proxy.cfg).
+        address: "http://127.0.0.1:4180"
+        trustForwardHeader: true
+        # The user oauth2-proxy authenticated, copied onto the request sent
+        # to the service (set_xauthrequest in oauth2-proxy.cfg).
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+
+  routers:
+    oauth2:
+      rule: "Host(`hub.vinkies.net`) && PathPrefix(`/oauth2`)"
+      entryPoints:
+      - websecure
+      service: oauth2-proxy-local
+
+    oauth2-local:
+      rule: "Host(`hub.local.localhost`) && PathPrefix(`/oauth2`)"
+      entryPoints:
+      - websecure
+      service: oauth2-proxy-local
+
+  services:
+    oauth2-proxy-local:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:4180"
