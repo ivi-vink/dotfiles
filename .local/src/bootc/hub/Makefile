@@ -155,7 +155,7 @@ RUN_SECOPTS ?= label=disable
 # glibc's own *.localhost answer is ::1 only and unseen by static Go binaries.
 # shortcut: --add-host takes no wildcards, add a name here when a route is added.
 RUN_DOMAIN  ?= $(CERT_DOMAIN)
-RUN_HOSTS   ?= id hub vikunja headscale
+RUN_HOSTS   ?= id hub vikunja headscale vaultwarden
 run:
 	mkdir -p $(OUTPUT_DIR)
 	echo HUB_DOMAIN=$(RUN_DOMAIN) > $(OUTPUT_DIR)/hub.env

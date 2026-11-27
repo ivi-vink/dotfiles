@@ -32,8 +32,9 @@ mode 0600 under a different user. The upstream reference is
 | `vikunja`                 | `client-secret` | `clientsecret.file: ${CREDENTIALS_DIRECTORY}/client-secret`; Vikunja expands env vars in the path |
 | `headscale`               | `client-secret` | `client_secret_path: ${CREDENTIALS_DIRECTORY}/client-secret`; Headscale expands env vars too |
 | `oauth2-proxy`            | `client-secret` | `--client-secret-file=%d/client-secret`; `%d` is systemd's specifier for the directory |
+| `vaultwarden`             | `client-secret` | `Environment=SSO_CLIENT_SECRET_FILE=%d/client-secret`; Vaultwarden reads any `<KEY>_FILE` |
 
-Vikunja and Headscale trim a trailing newline from the file. The controller
+Vikunja, Headscale and Vaultwarden trim a trailing newline from the file. The controller
 writes none.
 
 ## Failure
@@ -49,4 +50,4 @@ systemd 257 inside a podman container on an EL9 host could not set up any
 credential, even `SetCredential=`. It logged `Failed to set up credentials:
 Protocol error`. The VM boots the image's own EL10 kernel, so this is
 expected to be specific to the container test. Check it on the first VM
-boot with `systemctl status vikunja headscale oauth2-proxy`.
+boot with `systemctl status vikunja headscale oauth2-proxy vaultwarden`.

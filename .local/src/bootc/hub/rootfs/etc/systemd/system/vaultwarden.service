@@ -1,0 +1,61 @@
+[Unit]
+Description=Vaultwarden password manager
+Documentation=https://github.com/dani-garcia/vaultwarden/wiki
+After=network-online.target pocket-id-controller@public.service
+Wants=network-online.target pocket-id-controller@public.service
+# Restart when the config baked into the image is replaced on disk.
+X-Restart-Triggers=/etc/vaultwarden/vaultwarden.env /etc/hub.env
+
+[Service]
+EnvironmentFile=/etc/hub.env
+EnvironmentFile=/etc/vaultwarden/vaultwarden.env
+# systemd expands ${HUB_DOMAIN} on command lines only.
+ExecStart=/usr/bin/env DOMAIN=https://vaultwarden.${HUB_DOMAIN} \
+    SSO_AUTHORITY=https://id.${HUB_DOMAIN} /usr/local/bin/vaultwarden
+# The Pocket ID client secret. Vaultwarden reads SSO_CLIENT_SECRET from the
+# file named by SSO_CLIENT_SECRET_FILE, trimming whitespace.
+LoadCredential=client-secret:/var/lib/pocket-id-controller/public/vaultwarden.secret
+Environment=SSO_CLIENT_SECRET_FILE=%d/client-secret
+Restart=on-failure
+RestartSec=5
+
+User=vaultwarden
+Group=vaultwarden
+WorkingDirectory=/var/lib/vaultwarden
+# StateDirectory creates /var/lib/vaultwarden owned by the service account
+# when the unit starts; the bootc image must not bake state directories
+# (bootc lint: var-tmpfiles, sysusers; see usr/lib/sysusers.d/vaultwarden.conf).
+StateDirectory=vaultwarden
+StateDirectoryMode=0700
+# Keeps the vault database and attachments private to the service user.
+UMask=0077
+
+NoNewPrivileges=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+PrivateDevices=true
+PrivateMounts=true
+PrivateTmp=true
+ProcSubset=pid
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# See vikunja.service: unknown syscalls fail instead of killing the process.
+SystemCallErrorNumber=ENOSYS
+
+[Install]
+WantedBy=multi-user.target

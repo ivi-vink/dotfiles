@@ -52,6 +52,7 @@ the [secret](./secret.md) is created on the hub.
 | `public/vikunja.json`      | `https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid` | no   |
 | `public/headscale.json`    | `https://headscale.${HUB_DOMAIN}/oidc/callback`      | yes  |
 | `public/oauth2-proxy.json` | `https://hub.${HUB_DOMAIN}/oauth2/callback`          | no   |
+| `public/vaultwarden.json`  | `https://vaultwarden.${HUB_DOMAIN}/identity/connect/oidc-signin` | yes |
 
 Vikunja's callback ends in its provider key, `pocketid`, from
 `rootfs/etc/vikunja/config.yml`. The two must match.

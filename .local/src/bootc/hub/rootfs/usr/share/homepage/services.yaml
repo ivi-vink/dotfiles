@@ -11,6 +11,10 @@
         href: https://vikunja.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Vikunja to-do lists
         icon: vikunja.png
+    - Passwords:
+        href: https://vaultwarden.{{HOMEPAGE_VAR_HUB_DOMAIN}}
+        description: Vaultwarden password manager
+        icon: vaultwarden.png
     - VPN:
         href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Headscale (Tailscale) control server
