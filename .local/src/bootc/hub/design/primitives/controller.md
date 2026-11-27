@@ -19,6 +19,8 @@ Erlang VM (`pocket-id-controller/`).
 | `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
 | `STATE_DIRECTORY`       | systemd, from `StateDirectory=`                             |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |
+| `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/<instance>`      |
+| `PAGES_PORT`            | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 
 A missing input stops the program at startup with a message that names it.
 
@@ -59,11 +61,35 @@ bounds that wait. If Pocket ID is still down after five minutes, the unit
 fails, systemd restarts it, and the apps start anyway. An app whose secret
 file does not exist yet then fails at its credential step.
 
+## Pages
+
+The controller also serves the static files in `PAGES_DIRECTORY` on
+`127.0.0.1:$PAGES_PORT` with [mist](https://hex.pm/packages/mist)
+(`pocket-id-controller/src/pocket_id_controller/pages.gleam`). Traefik routes
+chosen paths of an app's host there, so a page runs on that app's origin. A
+path ending in a segment without a dot serves that directory's `index.html`.
+Paths with empty, dot-leading or backslash segments get 404; percent escapes
+are not decoded. Every file is sent with a CSP that allows only scripts from
+the same origin.
+
+| Page                                   | URL                                  | Does                                                                                         |
+| -------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `public/mcp-token/` (`index.html`, `app.js`) | `https://vikunja.$HUB_DOMAIN/mcp-token/` | Makes, lists and deletes a user's Vikunja API key for `/api/v2/mcp`, and shows the setup to copy |
+
+The MCP page reads the Vikunja web app's login (`localStorage` `token`), so a
+user must be logged in to Vikunja in the same browser. Its keys get every
+permission group from `/api/v1/routes` except `tokens`. Vikunja's MCP lists
+tools only for API keys, not for login tokens (v2.8.0), which is why the page
+exists.
+
+Files are read on every request, so a changed page needs no restart.
+
 ## Why a plain loop
 
-The program is one recursive function, not an OTP actor tree. Pass state is
-rebuilt from Pocket ID and the files each time, so there is nothing to
-supervise. A crash ends the process and systemd's `Restart=on-failure`
+The reconcile pass is one recursive function, not an OTP actor tree. Pass
+state is rebuilt from Pocket ID and the files each time, so there is nothing
+to supervise. The pages listener is mist's own supervisor, linked to the main
+process. A crash ends the process and systemd's `Restart=on-failure`
 restarts it.
 
 ## Sandbox
@@ -74,8 +100,8 @@ hub's other units.
 
 ## Tests
 
-- `pocket-id-controller/test/` has unit tests for the secret ownership check.
-  They run in the image build.
+- `pocket-id-controller/test/` has unit tests for the secret ownership check
+  and the pages path resolver. They run in the image build.
 - The reconcile pass was tested against a Pocket ID v2.19.2 container: it
   created a client, restored a renamed one, and deleted a secret it did not
   own. Pocket ID accepted the stored secret at its token endpoint.

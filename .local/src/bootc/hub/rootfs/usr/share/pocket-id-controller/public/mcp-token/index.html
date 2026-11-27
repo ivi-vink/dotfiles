@@ -1,0 +1,110 @@
+<!doctype html>
+<!--
+  Connect an AI assistant to Vikunja: creates a Vikunja API token for the
+  MCP endpoint (/api/v2/mcp) with the user's Vikunja login, lists and deletes
+  older ones, and shows the setup to copy. Served by
+  pocket-id-controller@public on vikunja.$HUB_DOMAIN/mcp-token/, the same
+  origin as Vikunja, so app.js can use Vikunja's login from localStorage, or
+  log in through Vikunja's OpenID provider and come back here (this page is a
+  registered callback URL of the "vikunja" Pocket ID client).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Connect an AI assistant to Vikunja</title>
+<style>
+  :root { color-scheme: light dark; --accent: #1973ff; --muted: #6b7280; --line: #d1d5db; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  section { border: 1px solid var(--line); border-radius: .5rem; padding: 0 1rem 1rem; margin: 1rem 0; }
+  button, select { font: inherit; padding: .4rem .8rem; border-radius: .4rem; border: 1px solid var(--line); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; }
+  pre { white-space: pre-wrap; word-break: break-all; background: rgba(127,127,127,.12); padding: .6rem; border-radius: .4rem; margin: .3rem 0; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .error { color: #dc2626; }
+  .warn { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: .3rem 0; border-bottom: 1px solid var(--line); }
+  td:last-child { text-align: right; }
+  label { display: block; margin: .5rem 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Connect an AI assistant to Vikunja</h1>
+<p>This page makes a key that lets an AI assistant (for example Claude Code) read and edit your
+  Vikunja tasks and projects as you.</p>
+
+<p id="error" class="error" role="alert" hidden></p>
+
+<section id="login" hidden>
+  <h2>1. Log in to Vikunja</h2>
+  <p>You are not logged in to Vikunja in this browser (or your login has expired).</p>
+  <button id="signin" class="primary">Log in</button>
+</section>
+
+<div id="app" hidden>
+  <p>Logged in as <strong id="user"></strong>.</p>
+
+  <section>
+    <h2>Your assistant keys</h2>
+    <p id="none" class="muted" hidden>You have no assistant keys yet.</p>
+    <table><tbody id="tokens"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Make a new key</h2>
+    <label>Valid for
+      <select id="days">
+        <option value="30">1 month</option>
+        <option value="90" selected>3 months</option>
+        <option value="365">1 year</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="replace" checked> Delete my older assistant keys</label>
+    <button id="create" class="primary">Make key</button>
+  </section>
+
+  <section id="result" hidden>
+    <h2>Your new key</h2>
+    <p class="warn">Copy it now: it is shown only once. Anyone with this key can change your tasks.</p>
+    <pre id="token"></pre>
+    <button data-copy="token">Copy key</button>
+
+    <h2>Claude Code</h2>
+    <p>Paste this into a terminal. It replaces an earlier Vikunja connection, if you have one.</p>
+    <pre id="claude"></pre>
+    <button data-copy="claude">Copy command</button>
+
+    <h2>Other apps</h2>
+    <p>Add an MCP server ("HTTP" or "streamable HTTP") with:</p>
+    <pre id="other"></pre>
+    <button data-copy="other">Copy settings</button>
+  </section>
+
+  <section>
+    <h2>Disconnect an assistant</h2>
+    <ol>
+      <li><strong>Delete its key</strong> under "Your assistant keys" above. This cuts off access
+        right away, even if the app still has the key.</li>
+      <li><strong>Remove the connection from the app</strong>, so it stops trying:
+        <ul>
+          <li>Claude Code: paste this into a terminal:
+            <pre id="remove">claude mcp remove vikunja</pre>
+            <button data-copy="remove">Copy command</button>
+          </li>
+          <li>Other apps: open their MCP or connector settings and remove the server whose
+            address ends in <code>/api/v2/mcp</code>.</li>
+        </ul>
+      </li>
+    </ol>
+  </section>
+</div>
+
+<script src="/mcp-token/app.js"></script>
+</body>
+</html>

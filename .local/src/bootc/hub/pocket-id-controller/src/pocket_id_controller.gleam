@@ -10,6 +10,9 @@
 //// Apps read that file through systemd LoadCredential=. READY=1 is sent
 //// after the first pass that fully succeeds, so apps ordered After= this unit
 //// start with their client and secret in place.
+////
+//// It also serves the static pages in $PAGES_DIRECTORY (see
+//// pocket_id_controller/pages.gleam).
 
 import envoy
 import gleam/bit_array
@@ -26,6 +29,7 @@ import gleam/list
 import gleam/option
 import gleam/result
 import gleam/string
+import pocket_id_controller/pages
 import simplifile
 
 pub type Config {
@@ -59,6 +63,13 @@ pub fn main() -> Nil {
     as "CLIENTS_DIRECTORY not set"
   let assert Ok(state_dir) = envoy.get("STATE_DIRECTORY")
     as "STATE_DIRECTORY not set (StateDirectory=)"
+  let assert Ok(pages_dir) = envoy.get("PAGES_DIRECTORY")
+    as "PAGES_DIRECTORY not set"
+  let assert Ok(pages_port) = result.try(envoy.get("PAGES_PORT"), int.parse)
+    as "PAGES_PORT not set to a port number"
+  // The listener's supervisor is linked to this process: if either dies, the
+  // VM exits and systemd restarts the unit.
+  pages.start(pages_dir, pages_port)
   loop(
     Config(
       base:,

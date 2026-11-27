@@ -55,6 +55,10 @@ the [secret](./secret.md) is created on the hub.
 
 Vikunja's callback ends in its provider key, `pocketid`, from
 `rootfs/etc/vikunja/config.yml`. The two must match.
+Its second callback, `https://vikunja.${HUB_DOMAIN}/mcp-token/`, is the
+assistant-key page ([controller](./controller.md#pages)): it logs the user in
+through Pocket ID itself and hands the code to Vikunja's callback API, so the
+login comes back to the page instead of into the Vikunja app.
 
 ## Adding a client
 

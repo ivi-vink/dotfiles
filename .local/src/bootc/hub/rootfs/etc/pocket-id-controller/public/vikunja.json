@@ -1,6 +1,9 @@
 {
   "id": "vikunja",
   "name": "Vikunja",
-  "callbackURLs": ["https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid"],
+  "callbackURLs": [
+    "https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid",
+    "https://vikunja.${HUB_DOMAIN}/mcp-token/"
+  ],
   "launchURL": "https://vikunja.${HUB_DOMAIN}"
 }
