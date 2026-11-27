@@ -10,6 +10,9 @@ X-Restart-Triggers=/etc/headscale/config.yaml /etc/hub.env
 # HEADSCALE_<KEY> overrides config.yaml; systemd expands ${HUB_DOMAIN} on
 # command lines only.
 EnvironmentFile=/etc/hub.env
+# dns.extra_records_path in config.yaml; headscale refuses to start without it.
+ExecStartPre=/bin/sh -c 'test -e /var/lib/headscale/extra-records.json || \
+    echo [] > /var/lib/headscale/extra-records.json'
 ExecStart=/usr/bin/env HEADSCALE_SERVER_URL=https://headscale.${HUB_DOMAIN} \
     HEADSCALE_OIDC_ISSUER=https://id.${HUB_DOMAIN} /usr/local/bin/headscale serve
 # The Pocket ID client secret (oidc.client_secret_path in config.yaml).

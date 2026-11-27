@@ -1,13 +1,5 @@
-certificatesResolvers:
-  le:
-    acme:
-      email: ivi@vinkies.net
-      # ACME state (account key, certificates) is mutable and lives in /var,
-      # which bootc keeps untouched across image updates. The directory is
-      # created at boot by systemd-tmpfiles (usr/lib/tmpfiles.d/traefik.conf).
-      storage: /var/lib/traefik/acme.json
-      httpchallenge:
-        entrypoint: web
+# Routes without tls.certResolver get the local-CA certificate below; the
+# Let's Encrypt resolver "le" is static configuration (traefik.yaml).
 tls:
   stores:
     default:
