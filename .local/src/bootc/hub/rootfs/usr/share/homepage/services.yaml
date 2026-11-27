@@ -3,6 +3,10 @@
 # not overwritten, so edit the live copy at /var/lib/homepage/services.yaml.
 # {{HOMEPAGE_VAR_HUB_DOMAIN}} is passed by homepage.service (/etc/hub.env).
 - Hub:
+    - Sign-in:
+        href: https://id.{{HOMEPAGE_VAR_HUB_DOMAIN}}
+        description: Pocket ID, your hub account and passkeys
+        icon: pocket-id.png
     - Calendar:
         href: https://calendar.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Radicale CalDAV/CardDAV
@@ -26,4 +30,8 @@
     - VPN:
         href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Headscale (Tailscale) control server
+        icon: tailscale.png
+    - VPN setup:
+        href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}/setup/
+        description: Connect your phone or computer to the VPN
         icon: tailscale.png

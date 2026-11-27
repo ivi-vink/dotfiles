@@ -11,6 +11,22 @@ http:
       entryPoints:
       - websecure
       service: headscale-local
+    # The setup instructions, served by pocket-id-controller@public without
+    # auth, since they are read before a client is set up. Its longer rule
+    # outranks the catch-all router above.
+    headscale-setup:
+      rule: 'Host(`headscale.{{ env "HUB_DOMAIN" }}`) && (Path(`/setup`) || PathPrefix(`/setup/`))'
+      entryPoints:
+      - websecure
+      middlewares:
+      - headscale-pages-prefix
+      service: pocket-id-controller-pages
+
+  middlewares:
+    # See vikunja-pages-prefix in vikunja.yaml.
+    headscale-pages-prefix:
+      addPrefix:
+        prefix: /headscale
 
   services:
     headscale-local:

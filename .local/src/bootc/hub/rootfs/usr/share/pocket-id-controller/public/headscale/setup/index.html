@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  How to join a device to the Headscale tailnet. Served by
+  pocket-id-controller@public on headscale.$HUB_DOMAIN/setup/, without auth.
+  app.js fills in the server address from location.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Set up the VPN</title>
+<style>
+  :root { color-scheme: light dark; --muted: #6b7280; --line: #d1d5db; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  section { border: 1px solid var(--line); border-radius: .5rem; padding: 0 1rem 1rem; margin: 1rem 0; }
+  code { background: rgba(127,127,127,.12); padding: .1rem .3rem; border-radius: .3rem; }
+  pre { background: rgba(127,127,127,.12); padding: .5rem; border-radius: .3rem; overflow-x: auto; }
+  .muted { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Set up the VPN</h1>
+<p>The hub runs its own Tailscale control server (Headscale). Devices that join it can reach
+  each other and the hub's private services, such as the password manager, from anywhere.</p>
+
+<section>
+  <h2>Your login</h2>
+  <p>You sign in with your normal hub account (the same passkey you use for the other hub apps).
+    You need the official Tailscale app; only the server address is different.</p>
+</section>
+
+<section>
+  <h2>Server address</h2>
+  <p><code class="url">https://headscale.example.org</code></p>
+  <p class="muted">The Tailscale app calls this a "custom coordination server", "alternate server"
+    or "login server".</p>
+</section>
+
+<section>
+  <h2>iPhone, iPad and Mac</h2>
+  <ol>
+    <li>Install <a href="https://tailscale.com/download">Tailscale</a> from the App Store.</li>
+    <li>Open it, tap the account icon (top right) → <strong>Log in…</strong> → the
+      <strong>⋯</strong> menu → <strong>Use custom coordination server</strong>.
+      (On a Mac: Tailscale menu bar icon → Settings → Accounts → Add account, then the same
+      option.)</li>
+    <li>Enter <code class="url">https://headscale.example.org</code>, tap <strong>Add
+      Account</strong>, and sign in with your hub account.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Android</h2>
+  <ol>
+    <li>Install <a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn">Tailscale</a>.</li>
+    <li>Open it, tap the settings icon (top right) → <strong>Accounts</strong> → the
+      <strong>⋮</strong> menu → <strong>Use an alternate server</strong>.</li>
+    <li>Enter <code class="url">https://headscale.example.org</code> and sign in with your hub
+      account.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Windows and Linux</h2>
+  <p>Install <a href="https://tailscale.com/download">Tailscale</a>, then in a terminal
+    (on Linux with <code>sudo</code>) run:</p>
+  <pre>tailscale up --login-server <span class="url">https://headscale.example.org</span></pre>
+  <p>It prints a link; open it and sign in with your hub account.</p>
+</section>
+
+<section>
+  <h2>Once connected</h2>
+  <p>Turn the VPN on whenever you need the hub's private services. Your devices get names like
+    <code>laptop.<span class="tailnet">tailnet.example.org</span></code>, so you can reach them from one another.</p>
+  <p class="muted">Only traffic to the VPN goes through it; the rest of your internet use stays
+    as it is.</p>
+</section>
+
+<script src="/setup/app.js"></script>
+</body>
+</html>
