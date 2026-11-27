@@ -87,7 +87,7 @@ BCRYPT_COST ?= 12
 SECRET_DIR ?= secretfs
 ROOTFS_DIR ?= rootfs
 
-.PHONY: build qcow2 run up down virt-install portforward trust-cert \
+.PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
 	install-remote install-exo sos-upload sos-public sos-private passwd secrets clean
 
 # Generated once, so a CA clients already trust stays valid. The key is
@@ -233,6 +233,13 @@ endif
 
 trust-cert:
 	bin/trust-cert $(CA_CERT)
+
+# make run uses --network host, so tailscale0 lands in the host's firewalld
+# default zone, which rejects tailnet clients reaching Traefik
+# (vault.$(RUN_PRIVATE_DOMAIN)). Runtime only: a firewalld reload undoes it.
+# The image has no firewalld; this is for the dev host only.
+firewall:
+	sudo firewall-cmd --zone=trusted --change-interface=tailscale0
 
 install-remote:
 	rex server install --yes --channel preview --label $(VM_NAME) ssh://$(SSH_DEST)
