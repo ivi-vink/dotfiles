@@ -18,7 +18,7 @@ Restart=on-failure
 RestartSec=5
 
 # POCKET_ID_URL: the instance's loopback listener (no TLS to verify).
-# HUB_DOMAIN: substituted for ${HUB_DOMAIN} in the client files.
+# HUB_DOMAIN, HUB_PRIVATE_DOMAIN: substituted for ${...} in the client files.
 EnvironmentFile=/etc/hub.env
 EnvironmentFile=/etc/pocket-id-controller/%i.env
 Environment=CLIENTS_DIRECTORY=/etc/pocket-id-controller/%i

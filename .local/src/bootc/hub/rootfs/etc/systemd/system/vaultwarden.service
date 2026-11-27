@@ -9,8 +9,8 @@ X-Restart-Triggers=/etc/vaultwarden/vaultwarden.env /etc/hub.env
 [Service]
 EnvironmentFile=/etc/hub.env
 EnvironmentFile=/etc/vaultwarden/vaultwarden.env
-# systemd expands ${HUB_DOMAIN} on command lines only.
-ExecStart=/usr/bin/env DOMAIN=https://vaultwarden.${HUB_DOMAIN} \
+# systemd expands ${HUB_DOMAIN} and ${HUB_PRIVATE_DOMAIN} on command lines only.
+ExecStart=/usr/bin/env DOMAIN=https://vault.${HUB_PRIVATE_DOMAIN} \
     SSO_AUTHORITY=https://id.${HUB_DOMAIN} /usr/local/bin/vaultwarden
 # The Pocket ID client secret. Vaultwarden reads SSO_CLIENT_SECRET from the
 # file named by SSO_CLIENT_SECRET_FILE, trimming whitespace.

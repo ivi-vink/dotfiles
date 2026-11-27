@@ -5,13 +5,14 @@
 # hub-tailnet-join.service on every boot; both steps are idempotent.
 set -eu
 : "${HUB_DOMAIN:?HUB_DOMAIN is not set}"
+: "${HUB_PRIVATE_DOMAIN:?HUB_PRIVATE_DOMAIN is not set}"
 
 # Headscale watches this file (dns.extra_records_path in
 # /etc/headscale/config.yaml) and pushes changes to every node.
 records=/var/lib/headscale/extra-records.json
 # The names served only on the tailnet; Traefik's ipAllowList rejects them
 # from anywhere else (etc/traefik/config/vaultwarden.yaml).
-names="vaultwarden.${HUB_DOMAIN}"
+names="vault.${HUB_PRIVATE_DOMAIN}"
 
 json() { python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"; }
 

@@ -12,12 +12,13 @@ X-Restart-Triggers=/etc/hub.env
 # --rm replaces docker's --restart unless-stopped: systemd restarts the
 # service, podman removes the container on exit. rm -f clears a stale
 # container left by an unclean shutdown so --name does not collide.
-# HOMEPAGE_VAR_HUB_DOMAIN fills {{HOMEPAGE_VAR_HUB_DOMAIN}} in services.yaml.
+# HOMEPAGE_VAR_HUB_(PRIVATE_)DOMAIN fill the {{...}} placeholders in services.yaml.
 EnvironmentFile=/etc/hub.env
 ExecStartPre=-/usr/bin/podman rm -f homepage
 ExecStart=/usr/bin/podman run --rm --name homepage \
     -e HOMEPAGE_ALLOWED_HOSTS=hub.${HUB_DOMAIN},localhost \
     -e HOMEPAGE_VAR_HUB_DOMAIN=${HUB_DOMAIN} \
+    -e HOMEPAGE_VAR_HUB_PRIVATE_DOMAIN=${HUB_PRIVATE_DOMAIN} \
     -e PUID=1000 \
     -e PGID=1000 \
     -p 3000:3000 \

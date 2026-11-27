@@ -1,7 +1,7 @@
 {
   "id": "vaultwarden",
   "name": "Vaultwarden",
-  "callbackURLs": ["https://vaultwarden.${HUB_DOMAIN}/identity/connect/oidc-signin"],
-  "launchURL": "https://vaultwarden.${HUB_DOMAIN}",
+  "callbackURLs": ["https://vault.${HUB_PRIVATE_DOMAIN}/identity/connect/oidc-signin"],
+  "launchURL": "https://vault.${HUB_PRIVATE_DOMAIN}",
   "pkceEnabled": true
 }

@@ -24,7 +24,7 @@
         description: Connect an AI assistant to Vikunja
         icon: vikunja.png
     - Passwords:
-        href: https://vaultwarden.{{HOMEPAGE_VAR_HUB_DOMAIN}}
+        href: https://vault.{{HOMEPAGE_VAR_HUB_PRIVATE_DOMAIN}}
         description: Vaultwarden password manager
         icon: vaultwarden.png
     - VPN:

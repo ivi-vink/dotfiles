@@ -58,7 +58,7 @@ dns:
       - 1.0.0.1
       - 2606:4700:4700::1111
       - 2606:4700:4700::1001
-  # Tailnet-only names (vaultwarden.$HUB_DOMAIN) at the hub's tailnet
+  # Tailnet-only names (vault.$HUB_PRIVATE_DOMAIN) at the hub's tailnet
   # addresses, written by hub-tailnet-join once the hub is a node; headscale
   # reloads the file on change. It must exist at startup: headscale.service
   # creates it empty. override_local_dns above makes clients ask MagicDNS,

@@ -2,9 +2,9 @@
 //// Pocket ID instance (see pocket-id-controller@.service).
 ////
 //// Every `*.json` file in $CLIENTS_DIRECTORY is a Pocket ID client body
-//// (OidcClientCreateDto) with a fixed "id"; "${HUB_DOMAIN}" in it is replaced
-//// with $HUB_DOMAIN (/etc/hub.env). On every pass the controller
-//// creates the client or PUTs the file over it (PUT is a full replace, so the
+//// (OidcClientCreateDto) with a fixed "id"; "${HUB_DOMAIN}" and
+//// "${HUB_PRIVATE_DOMAIN}" in it are replaced from /etc/hub.env. On every pass the
+//// controller creates the client or PUTs the file over it (PUT is a full replace, so the
 //// file is the whole truth), then makes sure the client has exactly one
 //// secret: the one in $STATE_DIRECTORY/<id>.secret, generated on first use.
 //// Apps read that file through systemd LoadCredential=. READY=1 is sent
@@ -37,6 +37,7 @@ pub type Config {
     base: Request(String),
     api_key: String,
     domain: String,
+    private_domain: String,
     clients_dir: String,
     state_dir: String,
   )
@@ -59,6 +60,8 @@ pub fn main() -> Nil {
     as "cannot read the api-key credential"
   let assert Ok(domain) = envoy.get("HUB_DOMAIN")
     as "HUB_DOMAIN not set (EnvironmentFile=/etc/hub.env)"
+  let assert Ok(private_domain) = envoy.get("HUB_PRIVATE_DOMAIN")
+    as "HUB_PRIVATE_DOMAIN not set (EnvironmentFile=/etc/hub.env)"
   let assert Ok(clients_dir) = envoy.get("CLIENTS_DIRECTORY")
     as "CLIENTS_DIRECTORY not set"
   let assert Ok(state_dir) = envoy.get("STATE_DIRECTORY")
@@ -75,6 +78,7 @@ pub fn main() -> Nil {
       base:,
       api_key: string.trim(api_key),
       domain:,
+      private_domain:,
       clients_dir:,
       state_dir:,
     ),
@@ -129,6 +133,11 @@ fn reconcile_client(config: Config, path: String) -> Result(Nil, String) {
   use body <- result.try(
     simplifile.read(path)
     |> result.map(string.replace(_, "${HUB_DOMAIN}", config.domain))
+    |> result.map(string.replace(
+      _,
+      "${HUB_PRIVATE_DOMAIN}",
+      config.private_domain,
+    ))
     |> result.map_error(string.inspect),
   )
   use id <- result.try(

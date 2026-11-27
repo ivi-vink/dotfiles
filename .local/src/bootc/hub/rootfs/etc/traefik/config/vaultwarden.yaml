@@ -1,6 +1,6 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
 # traefik.yaml); this route exposes Vaultwarden under
-# https://vaultwarden.$HUB_DOMAIN, proxying to its loopback HTTP listener
+# https://vault.$HUB_PRIVATE_DOMAIN, proxying to its loopback HTTP listener
 # (websocket notifications included). No forward auth: the Bitwarden apps and
 # browser extensions call the API directly, and Vaultwarden has its own
 # Pocket ID login.
@@ -14,7 +14,7 @@
 http:
   routers:
     vaultwarden:
-      rule: 'Host(`vaultwarden.{{ env "HUB_DOMAIN" }}`)'
+      rule: 'Host(`vault.{{ env "HUB_PRIVATE_DOMAIN" }}`)'
       entryPoints:
       - websecure
       middlewares:

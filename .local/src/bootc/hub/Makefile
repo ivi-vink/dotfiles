@@ -74,6 +74,9 @@ SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
 CERT_DIR    ?= rootfs/etc/traefik/certs
 CERT_DOMAIN ?= local.localhost
 CERT_PUBLIC_DOMAIN ?= vinkies.net
+# Dev domain of the tailnet-only routes; Let's Encrypt cannot issue for it, so
+# they fall back to the local-CA certificate (rootfs/etc/traefik/config/tls.yaml).
+CERT_PRIVATE_DOMAIN ?= local.private
 # Apple rejects TLS server certificates valid for more than 825 days.
 CERT_DAYS   ?= 825
 CA_KEY      ?= ca/ca.key
@@ -99,7 +102,7 @@ $(CA_KEY):
 		-subj "/CN=hub local CA" \
 		-addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
 		-addext "keyUsage=critical,keyCertSign,cRLSign" \
-		-addext "nameConstraints=critical,permitted;DNS:$(CERT_DOMAIN),permitted;DNS:$(CERT_PUBLIC_DOMAIN)")
+		-addext "nameConstraints=critical,permitted;DNS:$(CERT_DOMAIN),permitted;DNS:$(CERT_PUBLIC_DOMAIN),permitted;DNS:$(CERT_PRIVATE_DOMAIN)")
 	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
 
 # Delete $(SECRET_CERT_KEY) to issue a new certificate (at the latest every
@@ -115,7 +118,7 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 		-out $(CERT_DIR)/server.crt \
 		-days $(CERT_DAYS) \
 		-subj "/CN=$(CERT_DOMAIN)" \
-		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PUBLIC_DOMAIN)" \
+		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PRIVATE_DOMAIN)" \
 		-addext "basicConstraints=critical,CA:FALSE" \
 		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
 		-addext "extendedKeyUsage=serverAuth")
@@ -155,14 +158,18 @@ RUN_SECOPTS ?= label=disable
 # glibc's own *.localhost answer is ::1 only and unseen by static Go binaries.
 # shortcut: --add-host takes no wildcards, add a name here when a route is added.
 RUN_DOMAIN  ?= $(CERT_DOMAIN)
-RUN_HOSTS   ?= id hub vikunja headscale calendar vaultwarden
+RUN_HOSTS   ?= id hub vikunja headscale calendar
+# Tailnet-only names (vault.$(RUN_PRIVATE_DOMAIN)) resolve through MagicDNS to
+# the hub's tailnet address, so they must not be *.localhost: clients answer
+# those themselves and never ask MagicDNS. Production: private.$(CERT_PUBLIC_DOMAIN).
+RUN_PRIVATE_DOMAIN ?= $(CERT_PRIVATE_DOMAIN)
 # Pocket ID's state (users, passkeys, static API key) is kept in
 # $(OUTPUT_DIR)/pocket-id across runs, so a dev passkey survives --rm;
 # make clean (or deleting that directory) starts from an empty instance.
 # StateDirectory= chowns it to the in-container pocket-id user on start.
 run:
 	mkdir -p $(OUTPUT_DIR)/pocket-id
-	echo HUB_DOMAIN=$(RUN_DOMAIN) > $(OUTPUT_DIR)/hub.env
+	printf 'HUB_DOMAIN=%s\nHUB_PRIVATE_DOMAIN=%s\n' $(RUN_DOMAIN) $(RUN_PRIVATE_DOMAIN) > $(OUTPUT_DIR)/hub.env
 	$(PODMAN) run --replace --rm --privileged --network host \
 		$(addprefix --security-opt ,$(RUN_SECOPTS)) \
 		$(foreach h,$(RUN_HOSTS),--add-host $(h).$(RUN_DOMAIN):127.0.0.1) \
