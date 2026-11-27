@@ -156,13 +156,18 @@ RUN_SECOPTS ?= label=disable
 # shortcut: --add-host takes no wildcards, add a name here when a route is added.
 RUN_DOMAIN  ?= $(CERT_DOMAIN)
 RUN_HOSTS   ?= id hub vikunja headscale calendar
+# Pocket ID's state (users, passkeys, static API key) is kept in
+# $(OUTPUT_DIR)/pocket-id across runs, so a dev passkey survives --rm;
+# make clean (or deleting that directory) starts from an empty instance.
+# StateDirectory= chowns it to the in-container pocket-id user on start.
 run:
-	mkdir -p $(OUTPUT_DIR)
+	mkdir -p $(OUTPUT_DIR)/pocket-id
 	echo HUB_DOMAIN=$(RUN_DOMAIN) > $(OUTPUT_DIR)/hub.env
 	$(PODMAN) run --replace --rm --privileged --network host \
 		$(addprefix --security-opt ,$(RUN_SECOPTS)) \
 		$(foreach h,$(RUN_HOSTS),--add-host $(h).$(RUN_DOMAIN):127.0.0.1) \
 		--volume "$(CURDIR)/$(OUTPUT_DIR)/hub.env":/etc/hub.env:ro \
+		--volume "$(CURDIR)/$(OUTPUT_DIR)/pocket-id":/var/lib/pocket-id \
 		--volume "$(CONTAINERS_STORAGE)":/var/lib/containers/storage \
 		--name $(IMAGE_NAME) $(RUN_FLAGS) $(IMAGE_NAME):$(IMAGE_TAG)
 
