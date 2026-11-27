@@ -3,6 +3,9 @@ if [[ ! $- == *i* ]]; then
         . ~/.profile
 fi
 
+# Tramp and other dumb terminals: a plain prompt they can recognise.
+[ "$TERM" = dumb ] && { PS1='$ '; return; }
+
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc" ] && . "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc"
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutenvrc" ] && . "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutenvrc"
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliasrc" ] && . "${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliasrc"

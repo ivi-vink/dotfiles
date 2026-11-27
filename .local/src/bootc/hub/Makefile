@@ -202,6 +202,7 @@ endif
 		$(SSH) $(SSH_DEST) 'mkdir -p $$(dirname "$(VM_GPG_SOCK)")'; \
 		GNUPGHOME='$(GNUPGHOME)' $(GPG) --export | $(SSH) $(SSH_DEST) gpg --import; \
 		GNUPGHOME='$(GNUPGHOME)' $(GPG) --export-ownertrust | $(SSH) $(SSH_DEST) gpg --import-ownertrust; \
+		$(SSH) $(SSH_DEST) 'grep -qx no-autostart ~/.gnupg/gpg.conf 2>/dev/null || echo no-autostart >> ~/.gnupg/gpg.conf; gpgconf --kill gpg-agent'; \
 		gpg_fwd='-R $(VM_GPG_SOCK):$(GPG_AGENT_SOCK)'; \
 	else \
 		echo "portforward: $(GPG_AGENT_SOCK) is not a socket; skipping gpg-agent" >&2; \

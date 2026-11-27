@@ -36,7 +36,8 @@ if [ "$(uname -s)" = "Darwin" ]; then
 fi
 
 # Starts a gpg-agents and configures it as ssh-agent.
-eval $(gpg-agent --daemon 2>/dev/null)
+# Not over a forwarded socket (make portforward): the local agent would replace it.
+[ -S "$(gpgconf --list-dirs agent-socket)" ] || eval $(gpg-agent --daemon 2>/dev/null)
 export GPG_TTY="$(tty)"
 export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"
 
