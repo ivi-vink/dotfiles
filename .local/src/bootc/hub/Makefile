@@ -103,7 +103,33 @@ AGE_KEY     ?= ca/hub-age.key
 HUB_AGE_KEY ?= /etc/hub/age.key
 
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
-	install-remote install-exo template passwd secrets yubikey-clear clean
+	install-remote install-exo template passwd yubikey-clear \
+	age-key rekey install-age-key clean
+
+# Generated once; its public key fills the age: line of the secretfs/ rule
+# in .sops.yaml, and secretfs/ is re-encrypted to it.
+$(AGE_KEY):
+	@command -v age-keygen >/dev/null || { echo "$@: age-keygen is not installed" >&2; exit 1; }
+	mkdir -p $(@D)
+	(umask 077 && age-keygen -o $@)
+	pub=$$(age-keygen -y $@) && sed -i "s|^\( *\)# *age:.*|\1age: $$pub|; s|^\( *\)age:.*|\1age: $$pub|" .sops.yaml
+	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
+	$(MAKE) rekey
+
+age-key: $(AGE_KEY)
+
+rekey:
+	find $(SECRET_DIR) -type f -exec sops updatekeys --yes {} \;
+
+install-age-key: $(AGE_KEY)
+	sops --decrypt $(AGE_KEY) | $(SSH) $(SSH_DEST) \
+		'mkdir -p $(dir $(HUB_AGE_KEY)) && (umask 077 && cat > $(HUB_AGE_KEY)) && \
+		systemctl restart hub-secrets && systemd-tmpfiles --create'
+
+# make run mounts it as the container's HUB_AGE_KEY.
+$(OUTPUT_DIR)/age.key: $(AGE_KEY)
+	mkdir -p $(@D)
+	(umask 077 && sops --decrypt $< > $@)
 
 # Generated once, so a CA clients already trust stays valid. The key is
 # committed only sops-encrypted; delete $(CA_KEY) and $(SECRET_CERT_KEY) to
@@ -281,6 +307,19 @@ template:
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
 	@htpasswd -niB -C $(BCRYPT_COST) user | cut -d: -f2-
+
+# Deletes every passkey whose RP ID is CERT_DOMAIN or a subdomain of it,
+# after one confirmation. The PIN is asked once and passed to each ykman call.
+yubikey-clear:
+	@printf 'YubiKey FIDO PIN: ' && stty -echo && read -r pin; stty echo; echo; \
+	creds=$$($(YKMAN) fido credentials list --csv --pin "$$pin" | \
+		awk -F, -v d='$(CERT_DOMAIN)' 'NR > 1 && ($$2 == d || substr($$2, length($$2) - length(d)) == "." d)') || exit 1; \
+	test -n "$$creds" || { echo "yubikey-clear: no passkeys for $(CERT_DOMAIN)"; exit 0; }; \
+	echo "$$creds" | cut -d, -f2-4; \
+	printf 'Delete these passkeys? [y/N] ' && read -r ok && test "$$ok" = y || exit 1; \
+	echo "$$creds" | cut -d, -f1 | while read -r id; do \
+		$(YKMAN) fido credentials delete --force --pin "$$pin" "$$id" || exit 1; \
+	done
 
 clean:
 	rm -rf $(OUTPUT_DIR)
