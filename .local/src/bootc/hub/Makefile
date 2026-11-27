@@ -1,6 +1,8 @@
 # Build the AlmaLinux-based "hub" bootc image and a bootable qcow2.
 #
-#   make secrets         decrypt secretfs/ into rootfs/ with sops
+#   make age-key         generate the hub's age key and rekey secretfs/ to it
+#   make rekey           re-encrypt secretfs/ to the recipients in .sops.yaml
+#   make install-age-key put the hub's age key on VM_HOST
 #   make build           build the bootable container image
 #   make qcow2           build output/hub.qcow2 from the image
 #   make virt-install    boot the qcow2 in a local libvirt VM
@@ -71,7 +73,7 @@ SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
 # OIDC discovery verifies; `make trust-cert` trusts it on macOS. A
 # self-signed leaf cannot be its own trust anchor (OpenSSL and Go reject it),
 # and a CA cannot be served: browsers reject a root as the server certificate.
-# The CA key lives outside secretfs/ so `make secrets` never puts it in the image.
+# The CA key lives outside secretfs/ so it never goes into the image.
 CERT_DIR    ?= rootfs/etc/traefik/certs
 CERT_DOMAIN ?= local.localhost
 CERT_PUBLIC_DOMAIN ?= vinkies.net
@@ -90,7 +92,15 @@ BCRYPT_COST ?= 12
 YKMAN ?= mise exec pipx:yubikey-manager -- ykman
 
 SECRET_DIR ?= secretfs
-ROOTFS_DIR ?= rootfs
+
+# --- Secrets ----------------------------------------------------------------
+# secretfs/ (a mirror of /) is baked into the image sops-encrypted;
+# hub-secrets.service decrypts it at boot with the hub's age key at
+# HUB_AGE_KEY. The key is committed only sops-encrypted to the PGP key
+# (.sops.yaml, ca/ rule) and never enters the build context (.containerignore).
+# Edit a secret with: sops edit secretfs/etc/<path>
+AGE_KEY     ?= ca/hub-age.key
+HUB_AGE_KEY ?= /etc/hub/age.key
 
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
 	install-remote install-exo sos-upload sos-public sos-private passwd secrets yubikey-clear clean
@@ -119,7 +129,7 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 	sops --decrypt $(CA_KEY) > "$$ca_key" && \
 	(umask 077 && openssl req -x509 -newkey rsa:4096 -sha256 -nodes \
 		-CA $(CA_CERT) -CAkey "$$ca_key" \
-		-keyout $(CERT_DIR)/server.key \
+		-keyout $@ \
 		-out $(CERT_DIR)/server.crt \
 		-days $(CERT_DAYS) \
 		-subj "/CN=$(CERT_DOMAIN)" \
@@ -127,13 +137,9 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 		-addext "basicConstraints=critical,CA:FALSE" \
 		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
 		-addext "extendedKeyUsage=serverAuth")
-	cp $(CERT_DIR)/server.key $@
 	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
 
-$(CERT_DIR)/server.key: $(SECRET_CERT_KEY)
-	(umask 077 && sops --decrypt $< > $@)
-
-build: $(CERT_DIR)/server.key
+build: $(SECRET_CERT_KEY)
 	$(PODMAN) build --platform $(PLATFORM) -f Containerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
 output/blueprint.toml:
@@ -172,13 +178,14 @@ RUN_PRIVATE_DOMAIN ?= $(CERT_PRIVATE_DOMAIN)
 # $(OUTPUT_DIR)/pocket-id across runs, so a dev passkey survives --rm;
 # make clean (or deleting that directory) starts from an empty instance.
 # StateDirectory= chowns it to the in-container pocket-id user on start.
-run:
+run: $(OUTPUT_DIR)/age.key
 	mkdir -p $(OUTPUT_DIR)/pocket-id
 	printf 'HUB_DOMAIN=%s\nHUB_PRIVATE_DOMAIN=%s\n' $(RUN_DOMAIN) $(RUN_PRIVATE_DOMAIN) > $(OUTPUT_DIR)/hub.env
 	$(PODMAN) run --replace --rm --privileged --network host \
 		$(addprefix --security-opt ,$(RUN_SECOPTS)) \
 		$(foreach h,$(RUN_HOSTS),--add-host $(h).$(RUN_DOMAIN):127.0.0.1) \
 		--volume "$(CURDIR)/$(OUTPUT_DIR)/hub.env":/etc/hub.env:ro \
+		--volume "$(CURDIR)/$(OUTPUT_DIR)/age.key":$(HUB_AGE_KEY):ro \
 		--volume "$(CURDIR)/$(OUTPUT_DIR)/pocket-id":/var/lib/pocket-id \
 		--volume "$(CONTAINERS_STORAGE)":/var/lib/containers/storage \
 		--name $(IMAGE_NAME) $(RUN_FLAGS) $(IMAGE_NAME):$(IMAGE_TAG)
@@ -270,31 +277,6 @@ sos-private:
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
 	@htpasswd -niB -C $(BCRYPT_COST) user | cut -d: -f2-
-
-# Deletes every passkey whose RP ID is CERT_DOMAIN or a subdomain of it,
-# after one confirmation. The PIN is asked once and passed to each ykman call.
-yubikey-clear:
-	@printf 'YubiKey FIDO PIN: ' && stty -echo && read -r pin; stty echo; echo; \
-	creds=$$($(YKMAN) fido credentials list --csv --pin "$$pin" | \
-		awk -F, -v d='$(CERT_DOMAIN)' 'NR > 1 && ($$2 == d || substr($$2, length($$2) - length(d)) == "." d)') || exit 1; \
-	test -n "$$creds" || { echo "yubikey-clear: no passkeys for $(CERT_DOMAIN)"; exit 0; }; \
-	echo "$$creds" | cut -d, -f2-4; \
-	printf 'Delete these passkeys? [y/N] ' && read -r ok && test "$$ok" = y || exit 1; \
-	echo "$$creds" | cut -d, -f1 | while read -r id; do \
-		$(YKMAN) fido credentials delete --force --pin "$$pin" "$$id" || exit 1; \
-	done
-
-# Decrypt secretfs/ into rootfs/ and gitignore the plaintext.
-# Edit a secret with: sops edit secretfs/etc/<path>
-secrets:
-	@command -v sops >/dev/null || { echo "secrets: sops is not installed" >&2; exit 1; }
-	@find $(SECRET_DIR) -type f | while read -r src; do \
-		dst=$(ROOTFS_DIR)/$${src#$(SECRET_DIR)/}; \
-		echo "$$src -> $$dst"; \
-		mkdir -p "$${dst%/*}" && \
-		(umask 077 && sops --decrypt "$$src" > "$$dst") || exit 1; \
-		grep -qxF "/$$dst" .gitignore 2>/dev/null || echo "/$$dst" >> .gitignore; \
-	done
 
 clean:
 	rm -rf $(OUTPUT_DIR)

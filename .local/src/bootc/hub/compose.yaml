@@ -4,7 +4,7 @@
 # without an external service.
 #
 # Prerequisites (run from this directory):
-#   make secrets   # decrypt secretfs/ into rootfs/ (only if not done yet)
+#   make output/age.key   # the hub's age key, to decrypt the baked secrets
 #   make build     # or let compose build the image itself
 #
 # Usage:
@@ -49,6 +49,8 @@ services:
       # storage; the overlay graph driver cannot stack on the
       # container's overlayfs root.
       - ${CONTAINERS_STORAGE:-/var/lib/containers/storage}:/var/lib/containers/storage
+      # The hub's age key; hub-secrets.service decrypts secretfs/ with it.
+      - ./output/age.key:/etc/hub/age.key:ro
       # Optional: override the duplicity configuration baked into the
       # image (rootfs/etc/duplicity/backup.env), e.g. for real keys.
       # - ./duplicity-backup.env:/etc/duplicity/backup.env:ro

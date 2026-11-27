@@ -1,4 +1,5 @@
+# Plaintext left by the removed `make secrets`; delete them, COPY rootfs/ would bake them in.
 /rootfs/etc/traefik/config/radicale-middleware-chain.yaml
+/rootfs/etc/traefik/certs/server.key
 # Local override for the baked rootfs/etc/duplicity/backup.env (compose.yaml)
 /duplicity-backup.env
-/rootfs/etc/traefik/certs/server.key

@@ -1,8 +1,11 @@
-# Files under secretfs/ (any depth) mirror the rootfs/ tree and are encrypted
-# with the same PGP key as the Makefile's `secrets` target (SOPS_PGP_FP).
+# Files under secretfs/ (any depth) mirror the rootfs/ tree. They are baked
+# into the image encrypted and decrypted at boot with the hub's age key
+# (hub-secrets.service); the PGP key keeps them editable here.
 creation_rules:
   - path_regex: ^secretfs/.*
     pgp: 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B
-  # The local CA's key (Makefile CA_KEY), kept out of the rootfs/ mirror.
+    # age: filled in by `make age-key`
+  # The local CA's key (Makefile CA_KEY) and the hub's age key (AGE_KEY),
+  # kept out of the image.
   - path_regex: ^ca/.*
     pgp: 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B

@@ -33,6 +33,10 @@ FROM docker.io/vaultwarden/server:1.37.5 AS vaultwarden
 # tailnet, for tailnet-only routes like Vaultwarden.
 FROM docker.io/tailscale/tailscale:v1.104.7 AS tailscale
 
+# sops (static Go binary) decrypts the baked secretfs/ at boot with the
+# hub's age key (hub-secrets.service).
+FROM ghcr.io/getsops/sops:v3.13.3 AS sops
+
 # The Pocket ID client controller (pocket-id-controller/), a Gleam program
 # exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
 # newer than the Erlang RPM installed below. Dependencies are pinned by
@@ -85,12 +89,17 @@ COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/local/bin/oaut
 COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/local/bin/vaultwarden
 COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web-vault/
 COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
+COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/local/bin/sops
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
 # the Radicale, Headscale and Vikunja configs and the systemd units under
 # rootfs/.
 COPY rootfs/ /
+
+# Secrets stay sops-encrypted in the image; hub-secrets.service decrypts them
+# into / at boot with the age key the host provides (/etc/hub/age.key).
+COPY secretfs/ /usr/share/hub/secretfs/
 
 # Trust the hub's local CA (etc/pki/ca-trust/source/anchors/hub-ca.crt), which
 # signs Traefik's certificate: apps reach id.vinkies.net through Traefik.
@@ -105,7 +114,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # oauth2-proxy forward auth in front of Homepage with the system.
 # podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
-RUN systemctl enable rshared-root radicale traefik headscale vikunja vaultwarden homepage \
+RUN systemctl enable hub-secrets rshared-root radicale traefik headscale vikunja vaultwarden homepage \
     pocket-id@public pocket-id-controller@public oauth2-proxy \
     tailscaled hub-tailnet-join \
     podman.socket duplicity-backup.timer

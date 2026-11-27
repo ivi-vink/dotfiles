@@ -31,5 +31,7 @@ depend on a primitive, give it a doc under `enablers/`.
   file is regenerated, as [secret](./primitives/secret.md) describes; a lost
   Pocket ID instance loses its users and passkeys
   (`rootfs/etc/duplicity/backup.env`).
-- **Image build**: `make build` builds the image; `make secrets` decrypts
-  `secretfs/` into `rootfs/` first (`Makefile`).
+- **Image build**: `make build` builds the image. `secretfs/` goes in
+  sops-encrypted; `hub-secrets.service` decrypts it at boot with the age key
+  at `/etc/hub/age.key`, which `make install-age-key` puts on the host
+  (`Makefile`).
