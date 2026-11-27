@@ -12,8 +12,7 @@
 #   make trust-cert      trust the hub's local CA on macOS
 #   make install-remote  install rex and claude on VM_HOST
 #   make install-exo     install the Exoscale CLI
-#   make sos-upload      upload the qcow2 to Exoscale Object Storage, public
-#   make sos-public/sos-private  set the uploaded object's ACL
+#   make template        upload the qcow2 to Exoscale and register an instance template
 #   make passwd          print a bcrypt hash for Traefik basic auth
 #   make yubikey-clear   delete the YubiKey's passkeys for CERT_DOMAIN
 #   make clean           remove build output
@@ -66,6 +65,7 @@ SOS_BUCKET ?= $(IMAGE_NAME)-bootc
 SOS_ZONE   ?= ch-gva-2
 SOS_OBJECT ?= $(IMAGE_NAME).qcow2
 SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
+TEMPLATE   ?= $(IMAGE_NAME)
 
 # --- Traefik ----------------------------------------------------------------
 # A local CA signs the wildcard certificate Traefik serves by default. The
@@ -103,7 +103,7 @@ AGE_KEY     ?= ca/hub-age.key
 HUB_AGE_KEY ?= /etc/hub/age.key
 
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
-	install-remote install-exo sos-upload sos-public sos-private passwd secrets yubikey-clear clean
+	install-remote install-exo template passwd secrets yubikey-clear clean
 
 # Generated once, so a CA clients already trust stays valid. The key is
 # committed only sops-encrypted; delete $(CA_KEY) and $(SECRET_CERT_KEY) to
@@ -260,19 +260,16 @@ install-remote:
 install-exo:
 	command -v exo || curl -fsSL https://raw.githubusercontent.com/exoscale/cli/master/install-latest.sh | sh
 
-sos-upload:
+# Exoscale downloads the template from SOS_URL, so the object is public-read.
+template:
 	$(EXO) storage list | grep -q '$(SOS_BUCKET)' || \
 		$(EXO) storage mb sos://$(SOS_BUCKET) --zone $(SOS_ZONE)
 	$(EXO) storage upload --acl public-read \
 		$(OUTPUT_DIR)/$(IMAGE_NAME).qcow2 \
 		sos://$(SOS_BUCKET)/$(SOS_OBJECT)
-	@echo "Public URL: $(SOS_URL)"
-
-sos-public:
-	$(EXO) storage setacl sos://$(SOS_BUCKET)/$(SOS_OBJECT) public-read
-
-sos-private:
-	$(EXO) storage setacl sos://$(SOS_BUCKET)/$(SOS_OBJECT) private
+	$(EXO) compute instance-template register $(TEMPLATE) $(SOS_URL) \
+		$$(md5sum $(OUTPUT_DIR)/$(IMAGE_NAME).qcow2 | cut -d' ' -f1) \
+		--zone $(SOS_ZONE) --build $$(date -u +%Y%m%dT%H%M%SZ)
 
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
