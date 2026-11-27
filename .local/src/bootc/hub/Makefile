@@ -286,8 +286,9 @@ install-remote:
 install-exo:
 	command -v exo || curl -fsSL https://raw.githubusercontent.com/exoscale/cli/master/install-latest.sh | sh
 
-# Exoscale downloads the template from SOS_URL, so the object is public-read.
-# Older private templates named TEMPLATE are deleted once the new one registers.
+# Exoscale downloads the template from SOS_URL, so the object is public-read
+# until the template registers, then private again. Older private templates
+# named TEMPLATE are deleted once the new one registers.
 template:
 	$(EXO) storage list | grep -q '$(SOS_BUCKET)' || \
 		$(EXO) storage mb sos://$(SOS_BUCKET) --zone $(SOS_ZONE)
@@ -298,6 +299,7 @@ template:
 		$$(md5sum $(OUTPUT_DIR)/$(IMAGE_NAME).qcow2 | cut -d' ' -f1) \
 		--zone $(SOS_ZONE) --build $$(date -u +%Y%m%dT%H%M%SZ) \
 		-O text --output-template '{{.ID}}') && echo "registered $$id" && \
+	$(EXO) storage setacl sos://$(SOS_BUCKET)/$(SOS_OBJECT) private && \
 	$(EXO) compute instance-template list --visibility private --zone $(SOS_ZONE) \
 		-O text --output-template '{{.ID}} {{.Name}}' | \
 	awk -v name='$(TEMPLATE)' -v keep="$$id" \
