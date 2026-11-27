@@ -28,13 +28,11 @@
 (package-initialize)
 
 (use-package kladblok
+  :load-path "~/Programming/Probe/dayblock"
   :demand t
   :bind
   (;; ("C-c j" . noboo-menu)
-    ("C-c g" . kladblok-log-menu))
-  :config
-  (kladblok-add-to-agenda nil "log")
-  (kladblok-add-to-agenda nil nil "agenda"))
+    ("C-c g" . kladblok-menu)))
 
 (use-package project
   :demand t)
@@ -187,6 +185,9 @@
 
   (add-hook 'post-command-hook #'my/postcommand t)
   (setq org-directory "~/Sync/my/notes")
+  (setq org-agenda-files (list org-directory))
+  (kladblok-add-to-agenda nil "log")
+  (kladblok-add-to-agenda nil nil "agenda")
   (setq org-use-speed-commands t)
   (setq org-todo-keywords
     '((sequence "TODO" "|" "DONE" "NOTPLANNED")))
@@ -258,8 +259,8 @@
   (setq org-refile-targets
     `((nil :maxlevel . 3)
        (,(append
-           (noboo-get-paths nil nil "agenda")
-           (noboo-get-paths nil "log"))
+           (kladblok-get-paths nil nil "agenda")
+           (kladblok-get-paths nil "log"))
          :maxlevel . 1)))
   (setq org-confirm-babel-evaluate nil)
   (setq org-startup-folded t)
@@ -390,10 +391,15 @@ Skip when there is a default and no input yet, so RET still takes it."
 (use-package minibuffer
   :ensure nil
   :bind ( :map minibuffer-visible-completions-up-down-map
-		  ("C-n" . minibuffer-next-completion)
-		  ("C-p" . minibuffer-previous-completion))
+	  ("C-n" . minibuffer-next-completion)
+	  ("C-p" . minibuffer-previous-completion))
   :hook ((minibuffer-setup . cursor-intangible-mode)
-		 (minibuffer-setup . my/minibuffer-truncate-lines))
+	  (minibuffer-setup . my/minibuffer-truncate-lines))
+  :config
+  (define-advice completions--background-update (:before-while (&rest _) my/only-in-completion)
+    "Drop eager updates that fire after the minibuffer has exited."
+    (or (minibufferp nil t) completion-in-region-mode
+      (progn (setq completions--background-update-timer nil) nil)))
   :custom
   (tab-always-indent 'complete)
   (completion-auto-help t)
@@ -413,7 +419,7 @@ Skip when there is a default and no input yet, so RET still takes it."
   (read-buffer-completion-ignore-case t)
   (read-file-name-completion-ignore-case t)
   (minibuffer-prompt-properties
-   '(read-only t intangible t cursor-intangible t face minibuffer-prompt))
+    '(read-only t intangible t cursor-intangible t face minibuffer-prompt))
   (minibuffer-depth-indicate-mode t)
   (minibuffer-electric-default-mode t))
 
@@ -429,7 +435,7 @@ Skip when there is a default and no input yet, so RET still takes it."
   (repeat-mode)
   (global-display-line-numbers-mode)
   (load-theme 'doom-gruvbox)
-
+  (my/completions-preselect-mode)
   :custom
   (window-sides-vertical t)
   (grep-command (cons "rg -i --no-ignore-vcs --vimgrep --no-column '' ." 46))
@@ -475,6 +481,7 @@ Skip when there is a default and no input yet, so RET still takes it."
 ;; Use Dabbrev with Corfu!
 (use-package dabbrev
   :ensure t
+  :demand t
   ;; Swap M-/ and C-M-/
   :bind (("M-/" . dabbrev-completion)
           ("C-M-/" . dabbrev-expand))
@@ -698,44 +705,44 @@ Skip when there is a default and no input yet, so RET still takes it."
   ;; (keymap-set consult-narrow-map (concat consult-narrow-key " ?") #'consult-narrow-help)
   )
 
-(unless (display-graphic-p)
-  (add-hook 'after-make-frame-functions
-    '(lambda
-       ;; Take advantage of iterm2's CSI u support (https://gitlab.com/gnachman/iterm2/-/issues/8382).
-       (xterm--init-modify-other-keys)
-
-       ;; Courtesy https://emacs.stackexchange.com/a/13957, modified per
-       ;; https://gitlab.com/gnachman/iterm2/-/issues/8382#note_365264207
-       (defun character-apply-modifiers (c &rest modifiers)
-         "Apply modifiers to the character C.
-MODIFIERS must be a list of symbols amongst (meta control shift).
-Return an event vector."
-         (if (memq 'control modifiers) (setq c (if (and (<= ?a c) (<= c ?z))
-                                                 (logand c ?\x1f)
-                                                 (logior (lsh 1 26) c))))
-         (if (memq 'meta modifiers) (setq c (logior (lsh 1 27) c)))
-         (if (memq 'shift modifiers) (setq c (logior (lsh 1 25) c)))
-         (vector c))
-       (when (and (boundp 'xterm-extra-capabilities) (boundp 'xterm-function-map))
-         (let ((c 32))
-           (while (<= c 126)
-             (mapc (lambda (x)
-                     (define-key xterm-function-map (format (car x) c)
-                       (apply 'character-apply-modifiers c (cdr x))))
-               '(;; with ?.VT100.formatOtherKeys: 0
-                  ("\e\[27;3;%d~" meta)
-                  ("\e\[27;5;%d~" control)
-                  ("\e\[27;6;%d~" control shift)
-                  ("\e\[27;7;%d~" control meta)
-                  ("\e\[27;8;%d~" control meta shift)
-                  ;; with ?.VT100.formatOtherKeys: 1
-                  ("\e\[%d;3u" meta)
-                  ("\e\[%d;5u" control)
-                  ("\e\[%d;6u" control shift)
-                  ("\e\[%d;7u" control meta)
-                  ("\e\[%d;8u" control meta shift)))
-             (setq c (1+ c)))))
-       )))
+;; Terminal frames (emacsclient -nw too): turn on the kitty keyboard
+;; protocol's disambiguate mode so C-S-<letter>, M-<, M-{ etc. reach Emacs,
+;; and decode its CSI u sequences. Reset strings turn it off on suspend/exit.
+;; ponytail: C-g arrives as a CSI sequence, so it likely can't interrupt a
+;; busy Emacs; switch to the kkp package if that bites.
+(defun my/tty-kitty-keys ()
+  "Turn on kitty disambiguate mode for this tty and decode its CSI u keys."
+  (send-string-to-terminal "\e[>1u")
+  (push "\e[<u" (terminal-parameter nil 'tty-mode-reset-strings))
+  (push "\e[>1u" (terminal-parameter nil 'tty-mode-set-strings))
+  (define-key input-decode-map "\e[27u" [?\e])
+  ;; CSI <code>;<n>u where n-1 is a bitmask: 1 shift, 2 meta, 4 control.
+  ;; The terminal sends the unshifted key (alt+< is `,' + shift + alt), so
+  ;; fold shift into the symbol like GUI Emacs does: M-<, M-%, M-{, M-A.
+  ;; ponytail: US layout only; other layouts need their own shifted pairs.
+  (let ((plain "`1234567890-=[]\\;',./") (shifted "~!@#$%^&*()_+{}|:\"<>?"))
+    (dolist (n '(2 3 4 5 6 7 8))
+      (let ((mods (append (and (/= 0 (logand (1- n) 1)) '(shift))
+                          (and (/= 0 (logand (1- n) 2)) '(meta))
+                          (and (/= 0 (logand (1- n) 4)) '(control)))))
+        (dotimes (i 95)
+          (let* ((c (+ 32 i)) (m mods) (k (seq-position plain c)))
+            (when (memq 'shift m)
+              (cond (k (setq c (aref shifted k) m (remq 'shift m)))
+                    ((and (<= ?a c ?z) (not (memq 'control m)))
+                     (setq c (upcase c) m (remq 'shift m)))))
+            (define-key input-decode-map (format "\e[%d;%du" (+ 32 i) n)
+              (vector (event-convert-list (append m (list c)))))))
+        ;; Special keys decode to GUI-style symbols (M-<backspace>, C-<return>),
+        ;; falling back to their char form (M-DEL, C-RET) when unbound, as in GUI.
+        (pcase-dolist (`(,code ,key ,char) '((127 backspace ?\d) (13 return ?\r)
+                                             (9 tab ?\t) (27 escape ?\e)))
+          (let ((ev (vector (event-convert-list (append mods (list key))))))
+            (define-key input-decode-map (format "\e[%d;%du" code n) ev)
+            (unless (lookup-key local-function-key-map ev)
+              (define-key local-function-key-map ev
+                (vector (event-convert-list (append mods (list char))))))))))))
+(add-hook 'tty-setup-hook #'my/tty-kitty-keys)
 
 (use-package terraform-mode
   :ensure t
@@ -845,11 +852,17 @@ Return an event vector."
           (my/pick-line-from-shell "{ echo 000; gh issue list --assignee='ivi-vink'; }")))
     (save-match-data (when (string-match "\\([0-9]+\\).*" issue) (match-string 1 issue)))))
 
-(defun my/issue-insert ()
-  "Get issue number."
+(defun my/issue-insert (&optional keyword)
+  "Insert KEYWORD (default \"issue:\") followed by a picked issue reference."
 
   (interactive)
-  (insert (string-join (list "issue:" (string-join (list "#" (my/issue)) "")) " ")))
+  (insert (format "%s #%s" (or keyword "issue:") (my/issue))))
+
+(defun my/issue-link-insert ()
+  "Insert a GitHub keyword that links the pull request to a picked issue."
+
+  (interactive)
+  (my/issue-insert (completing-read "Keyword: " '("Closes" "Fixes" "Resolves"))))
 
 (defun my/issue-commit ()
   "Make a commit with a message starting with ISSUE-ID."
@@ -1007,10 +1020,15 @@ Return an event vector."
   (jsonrpc-event-hook nil)
   (eglot-code-action-indications nil) ;; EMACS-31 -- annoying as hell
   :init
+  ;; Plain defvars, not defcustoms: :custom silently doesn't set them.
+  (setq eglot-max-file-watches 500) ;; macOS kqueue = 1 fd per watch; default 10000 hits "Too many open files"
+  ;; basedpyright watches the stdlib dir, which contains global site-packages; only watch project files
+  (setq eglot-watch-files-outside-project-root nil)
   (fset #'jsonrpc--log-event #'ignore)
 
   (setq-default eglot-workspace-configuration (quote
-                                                (:gopls (:hints (:parameterNames t)))))
+                                                (:basedpyright.analysis (:diagnosticMode "workspace")
+                                                 :gopls (:hints (:parameterNames t)))))
 
   (defun emacs-solo/eglot-setup ()
     "Setup eglot mode with specific exclusions."
@@ -1041,11 +1059,24 @@ Return an event vector."
           ("C-c l g" . eglot-find-declaration)
           ("C-c l f" . eglot-format))
   :config
+
+  (defun my/eglot-basedpyright-refresh-after-revert ()
+    "basedpyright keeps stale types in importers when a buffer is reverted."
+    (when-let* (((eglot-managed-p))
+                 (server (eglot-current-server))
+                 ((seq-contains-p (plist-get (eglot-server-capable :executeCommandProvider)
+                                    :commands)
+                    "basedpyright.restartserver")))
+      (eglot-execute-command server "basedpyright.restartserver" [])))
+
+  (add-hook 'after-revert-hook #'my/eglot-basedpyright-refresh-after-revert)
+
+  ;; Python subprojects in monorepos get their own root, so basedpyright finds .venv
+  (add-to-list 'project-vc-extra-root-markers "pyproject.toml")
   (add-to-list 'eglot-server-programs
     '(python-mode . ("basedpyright-langserver" "--stdio"
                       "--" :initializationOptions
-                      (:pyright (:disableOrganizeImports t)
-                        :python.analysis (:diagnosticMode "openFilesOnly"))))))
+                      (:pyright (:disableOrganizeImports t))))))
 
 (defun uv-activate ()
   "Activate Python environment managed by uv based on current project directory.
@@ -1118,20 +1149,33 @@ Looks for .venv directory in project root and activates the Python interpreter."
 (use-package agent-shell-manager
   :after agent-shell)
 
+(use-package rex-agent
+  :autoload rex-agent-p
+  :commands (rex-agent-menu rex-agent-new))
+
+(defun my/agent-menu ()
+  "Agent menu: Rex panes in a Rex terminal frame, agent-shell elsewhere."
+  (interactive)
+  (require 'agent-shell)
+  (call-interactively (if (rex-agent-p) #'rex-agent-menu #'agent-shell-menu)))
+
 (use-package agent-shell
   :ensure t
-  :bind ("C-c a" . agent-shell-menu)
+  :bind ("C-c a" . my/agent-menu)
   :config
   (require 'agent-recall)
   (require 'agent-shell-manager)
 
   (defun my/agent-shell-review (context)
-    "Start an agent-shell in the project root and review CONTEXT."
-    (agent-shell-insert
-     :text (concat "Use the code-review skill to review " context ".")
-     :submit t
-     :shell-buffer (agent-shell--new-shell
-                    :location (project-root (project-current t)))))
+    "Review CONTEXT in a new agent: a Rex pane in Rex, else an agent-shell."
+    (let ((prompt (concat "Use the code-review skill to review " context ".")))
+      (if (rex-agent-p)
+          (rex-agent-new prompt)
+        (agent-shell-insert
+         :text prompt
+         :submit t
+         :shell-buffer (agent-shell--new-shell
+                        :location (project-root (project-current t)))))))
 
   (defun my/agent-shell-review-file-name ()
     (or buffer-file-name (user-error "Buffer is not visiting a file")))
