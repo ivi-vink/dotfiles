@@ -1,0 +1,24 @@
+[Unit]
+Description=Join the hub to its own Headscale tailnet
+Documentation=file:///usr/local/bin/hub-tailnet-join
+# Registers through https://headscale.$HUB_DOMAIN (Traefik), using a
+# pre-auth key made with the headscale CLI over its local socket.
+After=tailscaled.service headscale.service traefik.service
+Requires=tailscaled.service headscale.service
+Wants=traefik.service
+X-Restart-Triggers=/etc/hub.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+EnvironmentFile=/etc/hub.env
+ExecStart=/usr/local/bin/hub-tailnet-join
+# Holds the pre-auth key while `tailscale up` runs.
+RuntimeDirectory=hub-tailnet-join
+RuntimeDirectoryMode=0700
+# Headscale can still be coming up on first boot.
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

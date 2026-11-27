@@ -29,6 +29,10 @@ FROM quay.io/oauth2-proxy/oauth2-proxy:v7.15.6 AS oauth2-proxy
 # database migrations on start; SSO needs >= 1.35.
 FROM docker.io/vaultwarden/server:1.37.5 AS vaultwarden
 
+# Tailscale (static Go binaries) makes the hub a node of its own Headscale
+# tailnet, for tailnet-only routes like Vaultwarden.
+FROM docker.io/tailscale/tailscale:v1.104.7 AS tailscale
+
 # The Pocket ID client controller (pocket-id-controller/), a Gleam program
 # exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
 # newer than the Erlang RPM installed below. Dependencies are pinned by
@@ -80,6 +84,7 @@ COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/local/bin/vikunj
 COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/local/bin/oauth2-proxy
 COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/local/bin/vaultwarden
 COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web-vault/
+COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
@@ -102,6 +107,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # (mounted as /var/run/docker.sock).
 RUN systemctl enable rshared-root radicale traefik headscale vikunja vaultwarden homepage \
     pocket-id@public pocket-id-controller@public oauth2-proxy \
+    tailscaled hub-tailnet-join \
     podman.socket duplicity-backup.timer
 
 # https://bootc-dev.github.io/bootc/bootc-images.html#standard-metadata-for-bootc-compatible-images

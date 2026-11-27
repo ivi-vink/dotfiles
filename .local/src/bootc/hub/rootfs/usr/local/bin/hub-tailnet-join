@@ -1,0 +1,43 @@
+#!/bin/sh
+# Joins the hub to its own Headscale tailnet (tailnet-only routes such as
+# Vaultwarden are reached through it), then publishes the tailnet-only names
+# at the hub's tailnet addresses through MagicDNS. Run by
+# hub-tailnet-join.service on every boot; both steps are idempotent.
+set -eu
+: "${HUB_DOMAIN:?HUB_DOMAIN is not set}"
+
+# Headscale watches this file (dns.extra_records_path in
+# /etc/headscale/config.yaml) and pushes changes to every node.
+records=/var/lib/headscale/extra-records.json
+# The names served only on the tailnet; Traefik's ipAllowList rejects them
+# from anywhere else (etc/traefik/config/vaultwarden.yaml).
+names="vaultwarden.${HUB_DOMAIN}"
+
+json() { python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"; }
+
+# `tailscale status` fails while logged out or not yet registered.
+if ! tailscale status >/dev/null 2>&1; then
+    # `users list` prints null when there are no users.
+    uid=$(headscale users list -o json |
+        json 'next((u["id"] for u in d or [] if u["name"] == "hub"), "")')
+    [ -n "$uid" ] || uid=$(headscale users create hub -o json | json 'd["id"]')
+    # A single-use key that expires quickly, passed as a file so it never
+    # shows up in the process list.
+    (umask 077; headscale preauthkeys create -u "$uid" -e 10m -o json |
+        json 'd["key"]' > "${RUNTIME_DIRECTORY}/auth-key")
+    # --accept-dns=false: the hub keeps its own resolver; MagicDNS is for
+    # the clients.
+    tailscale up --login-server "https://headscale.${HUB_DOMAIN}" \
+        --auth-key "file:${RUNTIME_DIRECTORY}/auth-key" \
+        --hostname hub --accept-dns=false
+    rm -f "${RUNTIME_DIRECTORY}/auth-key"
+fi
+
+v4=$(tailscale ip -4)
+v6=$(tailscale ip -6)
+# Written in place: Headscale's file watcher reacts to writes, and the file
+# keeps the owner and mode headscale.service gave it.
+for name in $names; do
+    printf '{"name":"%s","type":"A","value":"%s"}\n' "$name" "$v4"
+    printf '{"name":"%s","type":"AAAA","value":"%s"}\n' "$name" "$v6"
+done | python3 -c 'import json, sys; print(json.dumps([json.loads(l) for l in sys.stdin]))' > "$records"

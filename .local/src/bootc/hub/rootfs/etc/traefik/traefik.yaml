@@ -23,6 +23,25 @@ entryPoints:
         # certResolver: le
 
 
+# Let's Encrypt, used by routes that set tls.certResolver: le (vaultwarden.yaml).
+# Static configuration: the file provider ignores certificatesResolvers. The
+# HTTP-01 challenge is answered by Traefik's built-in acme-http router on the
+# web entry point, which outranks the HTTPS redirect above and matches only
+# /.well-known/acme-challenge/ - that is the challenge's whole public route.
+# The name must resolve publicly to this host for Let's Encrypt to reach it;
+# under `make run` (local.localhost) issuance fails and the default
+# certificate (config/tls.yaml) is served instead.
+certificatesResolvers:
+  le:
+    acme:
+      email: ivi@vinkies.net
+      # ACME state (account key, certificates) is mutable and lives in /var,
+      # which bootc keeps untouched across image updates. The directory is
+      # created at boot by systemd-tmpfiles (usr/lib/tmpfiles.d/traefik.conf).
+      storage: /var/lib/traefik/acme.json
+      httpChallenge:
+        entryPoint: web
+
 # Access logs go to stdout in CLF format, which systemd forwards to the
 # journal (journalctl -u traefik). CLF includes the authenticated user,
 # useful for debugging the basicAuth middleware.

@@ -12,6 +12,12 @@ depend on a primitive, give it a doc under `enablers/`.
 - **Traefik**: terminates TLS and routes host names to loopback services. A
   longer rule wins, so `Host && PathPrefix` routers beat a bare `Host` router
   on the same host (`rootfs/etc/traefik/`).
+- **Tailnet-only routes**: the hub joins its own Headscale as node `hub`
+  (`hub-tailnet-join.service`), and MagicDNS answers `vaultwarden.$HUB_DOMAIN`
+  with its tailnet address (`dns.extra_records_path`). Traefik's `tailnet-only`
+  ipAllowList returns 403 to every other source. Its Let's Encrypt
+  certificate comes from HTTP-01 on port 80, the name's only public route
+  (`rootfs/etc/traefik/config/vaultwarden.yaml`, `rootfs/etc/traefik/traefik.yaml`).
 - **Radicale basic auth**: Traefik's `basicAuth` middleware checks the
   bcrypt users and sets `X-Remote-User`, which Radicale trusts. It stays
   outside forward auth because CalDAV clients wait for a `WWW-Authenticate`

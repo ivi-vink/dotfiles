@@ -1,16 +1,36 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
 # traefik.yaml); this route exposes Vaultwarden under
-# https://vaultwarden.$HUB_DOMAIN (see pocket-id.yaml), proxying to its
-# loopback HTTP listener (websocket notifications included). No forward auth:
-# the Bitwarden apps and browser extensions call the API directly, and
-# Vaultwarden has its own Pocket ID login.
+# https://vaultwarden.$HUB_DOMAIN, proxying to its loopback HTTP listener
+# (websocket notifications included). No forward auth: the Bitwarden apps and
+# browser extensions call the API directly, and Vaultwarden has its own
+# Pocket ID login.
+#
+# Tailnet only: tailnet clients resolve the name to the hub's tailnet address
+# through MagicDNS (usr/local/bin/hub-tailnet-join) and reach Traefik over
+# tailscale0 with a Headscale address; every other source gets 403.
+# The public DNS record exists only for Let's Encrypt: the HTTP-01 challenge
+# is answered on port 80 by Traefik's built-in acme-http router (resolver
+# "le" in traefik.yaml), the one public route this name has.
 http:
   routers:
     vaultwarden:
       rule: 'Host(`vaultwarden.{{ env "HUB_DOMAIN" }}`)'
       entryPoints:
       - websecure
+      middlewares:
+      - tailnet-only
       service: vaultwarden-local
+      tls:
+        certResolver: le
+
+  middlewares:
+    # Headscale's prefixes (etc/headscale/config.yaml). No ipStrategy: the
+    # TCP peer address is checked, which a client cannot forge.
+    tailnet-only:
+      ipAllowList:
+        sourceRange:
+        - 100.64.0.0/10
+        - fd7a:115c:a1e0::/48
 
   services:
     vaultwarden-local:
