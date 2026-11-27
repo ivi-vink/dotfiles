@@ -1,8 +1,13 @@
 #!/bin/sh
 set -eu
-cat <<EOF
+key="$(ssh-add -L | head -n1)"
+cat <<EOT
 [[customizations.user]]
 name = "ivi"
-key = "$(ssh-add -L | head -n1)"
+key = "$key"
 groups = ["wheel"]
-EOF
+
+[[customizations.user]]
+name = "root"
+key = "$key"
+EOT

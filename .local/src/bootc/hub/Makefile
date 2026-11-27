@@ -168,7 +168,7 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 build: $(SECRET_CERT_KEY)
 	$(PODMAN) build --platform $(PLATFORM) -f Containerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
-output/blueprint.toml:
+output/blueprint.toml: bin/blueprint
 	bin/blueprint > output/blueprint.toml
 
 qcow2: build output/blueprint.toml
