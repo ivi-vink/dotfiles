@@ -4,7 +4,7 @@
 creation_rules:
   - path_regex: ^secretfs/.*
     pgp: 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B
-    # age: filled in by `make age-key`
+    age: age1j74syst3c6zfdjq3xnpqvmrp29zj543vpjyk9z3r6zhgyan0l9vq27409g
   # The local CA's key (Makefile CA_KEY) and the hub's age key (AGE_KEY),
   # kept out of the image.
   - path_regex: ^ca/.*
