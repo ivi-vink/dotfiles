@@ -1,0 +1,28 @@
+---
+audience: maintainer
+last-verified: 2026-11-27 @ 8b4fa2c
+---
+
+# Operations
+
+Parts of the hub that are real config but neither a primitive nor an enabler
+of one. Each gets one line and a pointer to its files. If one starts to
+depend on a primitive, give it a doc under `enablers/`.
+
+- **Traefik**: terminates TLS and routes host names to loopback services. A
+  longer rule wins, so `Host && PathPrefix` routers beat a bare `Host` router
+  on the same host (`rootfs/etc/traefik/`).
+- **Radicale basic auth**: Traefik's `basicAuth` middleware checks the
+  bcrypt users and sets `X-Remote-User`, which Radicale trusts. It stays
+  outside forward auth because CalDAV clients wait for a `WWW-Authenticate`
+  challenge and oauth2-proxy does not send one
+  (`rootfs/etc/traefik/config/radicale-middleware-chain.yaml`).
+- **Homepage**: the dashboard, run in podman and seeded into
+  `/var/lib/homepage` on boot (`rootfs/etc/systemd/system/homepage.service`).
+- **Backups**: duplicity sends `/var/lib/radicale` and `/var/lib/vikunja` to
+  S3 daily. Pocket ID and controller state are not backed up. A lost secret
+  file is regenerated, as [secret](./primitives/secret.md) describes; a lost
+  Pocket ID instance loses its users and passkeys
+  (`rootfs/etc/duplicity/backup.env`).
+- **Image build**: `make build` builds the image; `make secrets` decrypts
+  `secretfs/` into `rootfs/` first (`Makefile`).
