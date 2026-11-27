@@ -1,0 +1,17 @@
+[Unit]
+Description=Make / a shared mount under podman run
+# systemd only makes / rshared on bare metal and VMs. In a container the
+# mounts stay private, so the credential tmpfs a unit's executor sets up in its
+# own namespace never reaches /run/credentials and LoadCredential= fails with
+# "Protocol error".
+ConditionVirtualization=container
+DefaultDependencies=no
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mount --make-rshared /
+RemainAfterExit=true
+
+[Install]
+WantedBy=sysinit.target

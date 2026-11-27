@@ -10,9 +10,11 @@ X-Restart-Triggers=/etc/oauth2-proxy/oauth2-proxy.cfg
 
 [Service]
 # The session cookie key is generated on first boot rather than baked into
-# the image; a stable key keeps users signed in across restarts.
-ExecStartPre=/bin/sh -c 'test -s %S/oauth2-proxy/cookie-secret || \
-    { umask 077; head -c 32 /dev/urandom | base64 -w 0 > %S/oauth2-proxy/cookie-secret; }'
+# the image; a stable key keeps users signed in across restarts. The file is
+# used as the AES key verbatim, so it must be 32 bytes: base64 of 24 random
+# bytes. Any other size (an old 44-byte key) is replaced.
+ExecStartPre=/bin/sh -c 'test "$(wc -c < %S/oauth2-proxy/cookie-secret 2>/dev/null)" = 32 || \
+    { umask 077; head -c 24 /dev/urandom | base64 -w 0 > %S/oauth2-proxy/cookie-secret; }'
 # %d is the credentials directory; client "oauth2-proxy" is registered by
 # pocket-id-controller@public (etc/pocket-id-controller/public/oauth2-proxy.json).
 ExecStart=/usr/local/bin/oauth2-proxy --config=/etc/oauth2-proxy/oauth2-proxy.cfg \

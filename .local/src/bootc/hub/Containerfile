@@ -87,7 +87,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # oauth2-proxy forward auth in front of Homepage with the system.
 # podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
-RUN systemctl enable radicale traefik headscale vikunja homepage \
+RUN systemctl enable rshared-root radicale traefik headscale vikunja homepage \
     pocket-id@public pocket-id@local pocket-id-controller@public oauth2-proxy \
     podman.socket duplicity-backup.timer
 
