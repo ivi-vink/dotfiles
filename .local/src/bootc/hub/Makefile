@@ -4,10 +4,10 @@
 #   make build           build the bootable container image
 #   make qcow2           build output/hub.qcow2 from the image
 #   make virt-install    boot the qcow2 in a local libvirt VM
-#   make run             run the image with podman, host network
+#   make run             run the image with podman as *.local.localhost
 #   make up/down         start/stop the RustFS backup test stack
 #   make portforward     forward VM_HOST's 80/443 here, gpg-agent there
-#   make trust-cert      trust VM_HOST's Traefik certificate on macOS
+#   make trust-cert      trust the hub's local CA on macOS
 #   make install-remote  install rex and claude on VM_HOST
 #   make install-exo     install the Exoscale CLI
 #   make sos-upload      upload the qcow2 to Exoscale Object Storage, public
@@ -65,13 +65,20 @@ SOS_OBJECT ?= $(IMAGE_NAME).qcow2
 SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
 
 # --- Traefik ----------------------------------------------------------------
-# Self-signed wildcard certificate Traefik serves by default. It must be
-# CA:FALSE: browsers reject a trusted root served as the server certificate.
+# A local CA signs the wildcard certificate Traefik serves by default. The
+# image trusts the CA (update-ca-trust in the Containerfile), so in-container
+# OIDC discovery verifies; `make trust-cert` trusts it on macOS. A
+# self-signed leaf cannot be its own trust anchor (OpenSSL and Go reject it),
+# and a CA cannot be served: browsers reject a root as the server certificate.
+# The CA key lives outside secretfs/ so `make secrets` never puts it in the image.
 CERT_DIR    ?= rootfs/etc/traefik/certs
 CERT_DOMAIN ?= local.localhost
 CERT_PUBLIC_DOMAIN ?= vinkies.net
-VM_CERT_DIR ?= $(CERT_DIR:rootfs%=%)
-CERT_DAYS   ?= 3650
+# Apple rejects TLS server certificates valid for more than 825 days.
+CERT_DAYS   ?= 825
+CA_KEY      ?= ca/ca.key
+CA_CERT     ?= rootfs/etc/pki/ca-trust/source/anchors/hub-ca.crt
+CA_DAYS     ?= 7300
 BCRYPT_COST ?= 12
 
 SECRET_DIR ?= secretfs
@@ -80,27 +87,45 @@ ROOTFS_DIR ?= rootfs
 .PHONY: build qcow2 run up down virt-install portforward trust-cert \
 	install-remote install-exo sos-upload sos-public sos-private passwd secrets clean
 
-# Generated once, so a certificate clients already trust stays valid. The key
-# is committed only sops-encrypted; delete $(SECRET_CERT_KEY) to rotate.
-SECRET_CERT_KEY ?= $(SECRET_DIR)/$(CERT_DIR:rootfs/%=%)/root.key
-$(SECRET_CERT_KEY):
-	mkdir -p $(CERT_DIR) $(@D)
+# Generated once, so a CA clients already trust stays valid. The key is
+# committed only sops-encrypted; delete $(CA_KEY) and $(SECRET_CERT_KEY) to
+# rotate. nameConstraints limit what the CA can vouch for to the hub's domains.
+$(CA_KEY):
+	mkdir -p $(@D) $(dir $(CA_CERT))
 	(umask 077 && openssl req -x509 -newkey rsa:4096 -sha256 -nodes \
-		-keyout $(CERT_DIR)/root.key \
-		-out $(CERT_DIR)/root.crt \
+		-keyout $@ \
+		-out $(CA_CERT) \
+		-days $(CA_DAYS) \
+		-subj "/CN=hub local CA" \
+		-addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+		-addext "keyUsage=critical,keyCertSign,cRLSign" \
+		-addext "nameConstraints=critical,permitted;DNS:$(CERT_DOMAIN),permitted;DNS:$(CERT_PUBLIC_DOMAIN)")
+	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
+
+# Delete $(SECRET_CERT_KEY) to issue a new certificate (at the latest every
+# CERT_DAYS). Order-only on the CA: a fresh checkout's mtimes must not reissue.
+SECRET_CERT_KEY ?= $(SECRET_DIR)/$(CERT_DIR:rootfs/%=%)/server.key
+$(SECRET_CERT_KEY): | $(CA_KEY)
+	mkdir -p $(CERT_DIR) $(@D)
+	ca_key=$$(mktemp) && trap 'rm -f "$$ca_key"' EXIT && \
+	sops --decrypt $(CA_KEY) > "$$ca_key" && \
+	(umask 077 && openssl req -x509 -newkey rsa:4096 -sha256 -nodes \
+		-CA $(CA_CERT) -CAkey "$$ca_key" \
+		-keyout $(CERT_DIR)/server.key \
+		-out $(CERT_DIR)/server.crt \
 		-days $(CERT_DAYS) \
 		-subj "/CN=$(CERT_DOMAIN)" \
 		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PUBLIC_DOMAIN)" \
 		-addext "basicConstraints=critical,CA:FALSE" \
 		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
 		-addext "extendedKeyUsage=serverAuth")
-	cp $(CERT_DIR)/root.key $@
+	cp $(CERT_DIR)/server.key $@
 	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
 
-$(CERT_DIR)/root.key: $(SECRET_CERT_KEY)
+$(CERT_DIR)/server.key: $(SECRET_CERT_KEY)
 	(umask 077 && sops --decrypt $< > $@)
 
-build: $(CERT_DIR)/root.key
+build: $(CERT_DIR)/server.key
 	$(PODMAN) build --platform $(PLATFORM) -f Containerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
 output/blueprint.toml:
@@ -122,9 +147,22 @@ qcow2: build output/blueprint.toml
 # mounted because overlayfs cannot stack on the container's overlayfs root.
 RUN_FLAGS   ?=
 RUN_SECOPTS ?= label=disable
+# Dev mode: the hub runs as $(RUN_DOMAIN) instead of the baked HUB_DOMAIN
+# (rootfs/etc/hub.env), so sign-in works from this machine's browser without
+# touching DNS. make run RUN_DOMAIN=$(CERT_PUBLIC_DOMAIN) runs as production.
+# The names also go into /etc/hosts: in-container OIDC discovery
+# (oauth2-proxy -> https://id.$(RUN_DOMAIN)) must reach the local Traefik, and
+# glibc's own *.localhost answer is ::1 only and unseen by static Go binaries.
+# shortcut: --add-host takes no wildcards, add a name here when a route is added.
+RUN_DOMAIN  ?= $(CERT_DOMAIN)
+RUN_HOSTS   ?= id hub vikunja headscale
 run:
+	mkdir -p $(OUTPUT_DIR)
+	echo HUB_DOMAIN=$(RUN_DOMAIN) > $(OUTPUT_DIR)/hub.env
 	$(PODMAN) run --replace --rm --privileged --network host \
 		$(addprefix --security-opt ,$(RUN_SECOPTS)) \
+		$(foreach h,$(RUN_HOSTS),--add-host $(h).$(RUN_DOMAIN):127.0.0.1) \
+		--volume "$(CURDIR)/$(OUTPUT_DIR)/hub.env":/etc/hub.env:ro \
 		--volume "$(CONTAINERS_STORAGE)":/var/lib/containers/storage \
 		--name $(IMAGE_NAME) $(RUN_FLAGS) $(IMAGE_NAME):$(IMAGE_TAG)
 
@@ -181,9 +219,7 @@ endif
 		$(SSH_DEST)
 
 trust-cert:
-	@tmp=$$(mktemp -t traefik-root) && trap 'rm -f "$$tmp"' EXIT; \
-	$(SSH) $(SSH_DEST) cat $(VM_CERT_DIR)/root.crt > "$$tmp" && \
-	bin/trust-cert "$$tmp"
+	bin/trust-cert $(CA_CERT)
 
 install-remote:
 	rex server install --yes --channel preview --label $(VM_NAME) ssh://$(SSH_DEST)

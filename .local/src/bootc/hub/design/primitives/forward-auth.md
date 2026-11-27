@@ -10,7 +10,7 @@ request to an app that cannot do OIDC. oauth2-proxy does the sign-in. It is
 the `oauth2-proxy` [client](./client.md) of the `public`
 [instance](./instance.md).
 
-Only Homepage uses it, on `hub.vinkies.net` and `hub.local.localhost`.
+Only Homepage uses it, on `hub.$HUB_DOMAIN`.
 
 ## The request path
 
@@ -58,6 +58,7 @@ never prompt. Radicale keeps Traefik `basicAuth` ([operations](../operations.md)
 
 - Every user of the `public` instance can reach Homepage. No allowed groups
   are set.
-- oauth2-proxy fetches OIDC discovery from `https://id.vinkies.net` at
-  startup. If that name does not resolve from the hub, it exits and systemd
-  restarts it.
+- oauth2-proxy fetches OIDC discovery from `https://id.$HUB_DOMAIN` at
+  startup, through Traefik, so the image trusts the hub's local CA. If that
+  name does not resolve from the hub (`make run` adds it to `/etc/hosts`),
+  it exits and systemd restarts it.

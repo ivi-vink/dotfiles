@@ -1,29 +1,17 @@
 # Homepage services (https://gethomepage.dev/configs/services/). Seeded into
 # /var/lib/homepage on boot by tmpfiles.d/homepage.conf; existing files are
 # not overwritten, so edit the live copy at /var/lib/homepage/services.yaml.
+# {{HOMEPAGE_VAR_HUB_DOMAIN}} is passed by homepage.service (/etc/hub.env).
 - Hub:
     - Calendar:
-        href: https://hub.vinkies.net/calendar
+        href: https://hub.{{HOMEPAGE_VAR_HUB_DOMAIN}}/calendar
         description: Radicale CalDAV/CardDAV
         icon: radicale.png
     - Todo:
-        href: https://vikunja.vinkies.net
+        href: https://vikunja.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Vikunja to-do lists
         icon: vikunja.png
     - VPN:
-        href: https://headscale.vinkies.net
-        description: Headscale (Tailscale) control server
-        icon: tailscale.png
-- Local:
-    - Calendar:
-        href: https://hub.local.localhost/calendar
-        description: Radicale CalDAV/CardDAV
-        icon: radicale.png
-    - Todo:
-        href: https://vikunja.local.localhost
-        description: Vikunja to-do lists
-        icon: vikunja.png
-    - VPN:
-        href: https://headscale.local.localhost
+        href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Headscale (Tailscale) control server
         icon: tailscale.png

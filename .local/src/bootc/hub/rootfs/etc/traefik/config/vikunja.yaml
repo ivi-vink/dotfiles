@@ -1,18 +1,12 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
 # traefik.yaml); this route exposes Vikunja under
-# https://vikunja.vinkies.net and https://vikunja.local.localhost, proxying to
+# https://vikunja.$HUB_DOMAIN (see pocket-id.yaml), proxying to
 # its loopback HTTP listener. No basicAuth middleware: Vikunja has its own
 # login and the frontend/API must be reachable from mobile and desktop apps.
 http:
   routers:
     vikunja:
-      rule: "Host(`vikunja.vinkies.net`)"
-      entryPoints:
-      - websecure
-      service: vikunja-local
-
-    vikunja-local:
-      rule: "Host(`vikunja.local.localhost`)"
+      rule: 'Host(`vikunja.{{ env "HUB_DOMAIN" }}`)'
       entryPoints:
       - websecure
       service: vikunja-local

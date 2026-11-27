@@ -8,8 +8,8 @@
 # a router's middlewares to protect the service. Unauthenticated requests
 # are redirected to /oauth2/start on the same host, which the routers below
 # forward to oauth2-proxy; it sends the browser to Pocket ID's sign-in page
-# and stores the session in a cookie on the /oauth2/callback URL. Both
-# callback URLs are registered by pocket-id-controller@public
+# and stores the session in a cookie on the /oauth2/callback URL. The
+# callback URL is registered by pocket-id-controller@public
 # (etc/pocket-id-controller/public/oauth2-proxy.json).
 http:
   middlewares:
@@ -28,13 +28,7 @@ http:
 
   routers:
     oauth2:
-      rule: "Host(`hub.vinkies.net`) && PathPrefix(`/oauth2`)"
-      entryPoints:
-      - websecure
-      service: oauth2-proxy-local
-
-    oauth2-local:
-      rule: "Host(`hub.local.localhost`) && PathPrefix(`/oauth2`)"
+      rule: 'Host(`hub.{{ env "HUB_DOMAIN" }}`) && PathPrefix(`/oauth2`)'
       entryPoints:
       - websecure
       service: oauth2-proxy-local

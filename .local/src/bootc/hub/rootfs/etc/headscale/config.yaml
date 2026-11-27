@@ -3,11 +3,10 @@
 # the headscale sources. The version is pinned in the Containerfile because
 # the config format moves between releases (v0.29 already renames keys).
 
-# The URL clients are told to connect to. There is only one per tailnet:
-# nodes reach Traefik on the hub's TLS entry point, so this is the public
-# name (Let's Encrypt certificate). The headscale.local.localhost route
-# exists for parity, but a client pointed at it needs the hub's self-signed
-# root certificate (make trust-cert).
+# The URL clients are told to connect to. headscale.service overrides it and
+# oidc.issuer from HUB_DOMAIN (/etc/hub.env); the values here are the
+# production ones, for the headscale CLI. A client pointed at a hub not on
+# Let's Encrypt needs the hub's local CA (make trust-cert).
 server_url: https://headscale.vinkies.net
 
 # Loopback listeners only; Traefik terminates TLS in front and proxies here
@@ -71,7 +70,7 @@ policy:
 unix_socket: /var/run/headscale/headscale.sock
 unix_socket_permission: "0770"
 
-# Sign nodes in with Pocket ID (id.vinkies.net). The client "headscale" and
+# Sign nodes in with Pocket ID (id.$HUB_DOMAIN). The client "headscale" and
 # its secret are registered by pocket-id-controller@public
 # (etc/pocket-id-controller/public/headscale.json); headscale.service loads
 # the secret as a systemd credential. Pre-auth keys keep working.

@@ -20,14 +20,16 @@ The fields are those of `OidcClientCreateDto` in Pocket ID's
 {
   "id": "headscale",
   "name": "Headscale",
-  "callbackURLs": ["https://headscale.vinkies.net/oidc/callback"],
+  "callbackURLs": ["https://headscale.${HUB_DOMAIN}/oidc/callback"],
   "pkceEnabled": true
 }
 ```
 
 Only `id` and `name` are required. `id` is 2 to 128 characters of letters,
 digits, `.`, `_` and `-`. The [controller](./controller.md) only reads `id`;
-it never parses or re-encodes the rest.
+it never parses or re-encodes the rest. It does replace the text
+`${HUB_DOMAIN}` with `$HUB_DOMAIN` from `/etc/hub.env` before sending the file,
+so the URLs follow the [instance](./instance.md)'s origin.
 
 ## The file is the whole truth
 
@@ -45,11 +47,11 @@ the [secret](./secret.md) is created on the hub.
 
 ## The clients
 
-| File                         | Callback URLs                                                                     | PKCE |
-| ---------------------------- | --------------------------------------------------------------------------------- | ---- |
-| `public/vikunja.json`        | `https://vikunja.vinkies.net/auth/openid/pocketid`                                | no   |
-| `public/headscale.json`      | `https://headscale.vinkies.net/oidc/callback`                                     | yes  |
-| `public/oauth2-proxy.json`   | `https://hub.vinkies.net/oauth2/callback`, `https://hub.local.localhost/oauth2/callback` | no   |
+| File                       | Callback URL                                         | PKCE |
+| -------------------------- | ---------------------------------------------------- | ---- |
+| `public/vikunja.json`      | `https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid` | no   |
+| `public/headscale.json`    | `https://headscale.${HUB_DOMAIN}/oidc/callback`      | yes  |
+| `public/oauth2-proxy.json` | `https://hub.${HUB_DOMAIN}/oauth2/callback`          | no   |
 
 Vikunja's callback ends in its provider key, `pocketid`, from
 `rootfs/etc/vikunja/config.yml`. The two must match.
@@ -57,7 +59,9 @@ Vikunja's callback ends in its provider key, `pocketid`, from
 ## Adding a client
 
 1. Add `<id>.json` to the instance's directory.
-2. Point the app at issuer `https://id.vinkies.net` and client ID `<id>`.
+2. Point the app at issuer `https://id.${HUB_DOMAIN}` and client ID `<id>`:
+   `EnvironmentFile=/etc/hub.env` in its unit, with the URL on the command
+   line (systemd expands variables there, not in `Environment=`).
 3. Give the app's unit
    `LoadCredential=client-secret:/var/lib/pocket-id-controller/public/<id>.secret`
    and `Wants=`/`After=pocket-id-controller@public.service`.

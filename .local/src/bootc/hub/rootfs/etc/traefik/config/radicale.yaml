@@ -1,20 +1,10 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
 # entrypoints.yaml); this route exposes Radicale under
-# https://hub.local.localhost/calendar and proxies to its loopback listener.
+# https://hub.$HUB_DOMAIN/calendar (see pocket-id.yaml) and proxies to its loopback listener.
 http:
   routers:
     radicale:
-      rule: "Host(`hub.vinkies.net`) && PathPrefix(`/calendar`)"
-      entryPoints:
-      - websecure
-      middlewares:
-      - radicale-chain
-      - radicale-script-name
-      - radicale-strip-prefix
-      service: radicale-local
-
-    radicale-local:
-      rule: "Host(`hub.local.localhost`) && PathPrefix(`/calendar`)"
+      rule: 'Host(`hub.{{ env "HUB_DOMAIN" }}`) && PathPrefix(`/calendar`)'
       entryPoints:
       - websecure
       middlewares:

@@ -12,8 +12,9 @@ apps with passkeys through Pocket ID.
 ## The story, top down
 
 An [instance](./primitives/instance.md) is a Pocket ID process. The image runs
-two, `public` for `id.vinkies.net` and `local` for `id.local.localhost`. Each
-instance generates its own admin API key on first boot.
+one, `public`, at `id.$HUB_DOMAIN`. `HUB_DOMAIN` comes from `/etc/hub.env`:
+`vinkies.net` in the image, `local.localhost` under `make run`. The instance
+generates its own admin API key on first boot.
 
 Each app that signs people in needs an OIDC client in an instance. A
 [client](./primitives/client.md) is a JSON file baked into the image. The file
@@ -44,7 +45,7 @@ itself one of the controller's clients.
 | Radicale     | none           | Traefik basicAuth                       | not applicable                 |
 
 All three clients live in the `public` instance. Their issuer is
-`https://id.vinkies.net`, so each app reaches Pocket ID through Traefik over
+`https://id.$HUB_DOMAIN`, so each app reaches Pocket ID through Traefik over
 the public name. The controller reaches it on loopback instead.
 
 ## Boot order

@@ -1,9 +1,6 @@
 {
   "id": "oauth2-proxy",
   "name": "Hub",
-  "callbackURLs": [
-    "https://hub.vinkies.net/oauth2/callback",
-    "https://hub.local.localhost/oauth2/callback"
-  ],
-  "launchURL": "https://hub.vinkies.net"
+  "callbackURLs": ["https://hub.${HUB_DOMAIN}/oauth2/callback"],
+  "launchURL": "https://hub.${HUB_DOMAIN}"
 }

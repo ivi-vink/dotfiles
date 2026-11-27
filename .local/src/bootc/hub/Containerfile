@@ -77,18 +77,21 @@ COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /
 # rootfs/.
 COPY rootfs/ /
 
+# Trust the hub's local CA (etc/pki/ca-trust/source/anchors/hub-ca.crt), which
+# signs Traefik's certificate: apps reach id.vinkies.net through Traefik.
+RUN update-ca-trust
+
 # /etc/traefik holds the TLS key and decrypted secrets: no access for others.
 # The traefik group is applied at boot (rootfs/usr/lib/tmpfiles.d/traefik.conf).
 RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 
-# Start Traefik, Radicale, Headscale, Homepage, the two Pocket ID
-# instances (public and local origins; see etc/pocket-id/*.env), the
-# controller that registers the OIDC clients with the public one, and the
+# Start Traefik, Radicale, Headscale, Homepage, Pocket ID (its origin
+# follows HUB_DOMAIN in etc/hub.env), the controller that registers the OIDC clients with the public one, and the
 # oauth2-proxy forward auth in front of Homepage with the system.
 # podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
 RUN systemctl enable rshared-root radicale traefik headscale vikunja homepage \
-    pocket-id@public pocket-id@local pocket-id-controller@public oauth2-proxy \
+    pocket-id@public pocket-id-controller@public oauth2-proxy \
     podman.socket duplicity-backup.timer
 
 # https://bootc-dev.github.io/bootc/bootc-images.html#standard-metadata-for-bootc-compatible-images

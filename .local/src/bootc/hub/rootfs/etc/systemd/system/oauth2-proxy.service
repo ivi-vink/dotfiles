@@ -1,12 +1,12 @@
 [Unit]
 Description=OAuth2 Proxy (Pocket ID forward auth)
 Documentation=https://oauth2-proxy.github.io/oauth2-proxy/
-# OIDC discovery goes to https://id.vinkies.net through Traefik, and the
+# OIDC discovery goes to https://id.$HUB_DOMAIN through Traefik, and the
 # client is registered by the controller; ordering avoids a boot-time
 # restart loop while they come up.
 After=network-online.target traefik.service pocket-id-controller@public.service
 Wants=network-online.target traefik.service pocket-id-controller@public.service
-X-Restart-Triggers=/etc/oauth2-proxy/oauth2-proxy.cfg
+X-Restart-Triggers=/etc/oauth2-proxy/oauth2-proxy.cfg /etc/hub.env
 
 [Service]
 # The session cookie key is generated on first boot rather than baked into
@@ -17,7 +17,9 @@ ExecStartPre=/bin/sh -c 'test "$(wc -c < %S/oauth2-proxy/cookie-secret 2>/dev/nu
     { umask 077; head -c 24 /dev/urandom | base64 -w 0 > %S/oauth2-proxy/cookie-secret; }'
 # %d is the credentials directory; client "oauth2-proxy" is registered by
 # pocket-id-controller@public (etc/pocket-id-controller/public/oauth2-proxy.json).
+EnvironmentFile=/etc/hub.env
 ExecStart=/usr/local/bin/oauth2-proxy --config=/etc/oauth2-proxy/oauth2-proxy.cfg \
+    --oidc-issuer-url=https://id.${HUB_DOMAIN} \
     --client-secret-file=%d/client-secret \
     --cookie-secret-file=%S/oauth2-proxy/cookie-secret
 LoadCredential=client-secret:/var/lib/pocket-id-controller/public/oauth2-proxy.secret

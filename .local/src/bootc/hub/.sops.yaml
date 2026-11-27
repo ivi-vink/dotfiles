@@ -3,3 +3,6 @@
 creation_rules:
   - path_regex: ^secretfs/.*
     pgp: 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B
+  # The local CA's key (Makefile CA_KEY), kept out of the rootfs/ mirror.
+  - path_regex: ^ca/.*
+    pgp: 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B

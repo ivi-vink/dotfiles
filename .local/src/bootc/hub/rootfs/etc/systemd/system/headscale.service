@@ -4,10 +4,14 @@ Documentation=https://headscale.net
 After=network-online.target pocket-id-controller@public.service
 Wants=network-online.target pocket-id-controller@public.service
 # Restart when the config baked into the image is replaced on disk.
-X-Restart-Triggers=/etc/headscale/config.yaml
+X-Restart-Triggers=/etc/headscale/config.yaml /etc/hub.env
 
 [Service]
-ExecStart=/usr/local/bin/headscale serve
+# HEADSCALE_<KEY> overrides config.yaml; systemd expands ${HUB_DOMAIN} on
+# command lines only.
+EnvironmentFile=/etc/hub.env
+ExecStart=/usr/bin/env HEADSCALE_SERVER_URL=https://headscale.${HUB_DOMAIN} \
+    HEADSCALE_OIDC_ISSUER=https://id.${HUB_DOMAIN} /usr/local/bin/headscale serve
 # The Pocket ID client secret (oidc.client_secret_path in config.yaml).
 LoadCredential=client-secret:/var/lib/pocket-id-controller/public/headscale.secret
 ExecReload=/bin/kill -HUP $MAINPID

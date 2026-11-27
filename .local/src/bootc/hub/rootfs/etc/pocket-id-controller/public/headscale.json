@@ -1,6 +1,6 @@
 {
   "id": "headscale",
   "name": "Headscale",
-  "callbackURLs": ["https://headscale.vinkies.net/oidc/callback"],
+  "callbackURLs": ["https://headscale.${HUB_DOMAIN}/oidc/callback"],
   "pkceEnabled": true
 }

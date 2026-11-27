@@ -4,11 +4,12 @@ Documentation=https://docs.pocket-id.org
 After=network-online.target
 Wants=network-online.target
 # Restart when the instance's config baked into the image is replaced on disk.
-X-Restart-Triggers=/etc/pocket-id/%i.env
+X-Restart-Triggers=/etc/pocket-id/%i.env /etc/hub.env
 
 [Service]
-# Each instance (public, local) has its own APP_URL, port and state under
-# /var/lib/pocket-id/<instance>; see /etc/pocket-id/<instance>.env.
+# Each instance has its own port and state under /var/lib/pocket-id/<instance>;
+# see /etc/pocket-id/<instance>.env. APP_URL comes from HUB_DOMAIN below.
+EnvironmentFile=/etc/hub.env
 EnvironmentFile=/etc/pocket-id/%i.env
 WorkingDirectory=/var/lib/pocket-id/%i
 # Point HOME at the instance's writable state directory; the passwd home
@@ -29,7 +30,8 @@ ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/encryption-key || \
 ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/static-api-key || \
     { umask 077; head -c 32 /dev/urandom | base64 -w 0 > /var/lib/pocket-id/%i/static-api-key; }'
 
-ExecStart=/usr/local/bin/pocket-id
+# systemd expands ${HUB_DOMAIN} on command lines only, not in Environment=.
+ExecStart=/usr/bin/env APP_URL=https://id.${HUB_DOMAIN} /usr/local/bin/pocket-id
 Restart=on-failure
 RestartSec=5
 

@@ -4,10 +4,15 @@ Documentation=https://vikunja.io/docs
 After=network-online.target pocket-id-controller@public.service
 Wants=network-online.target pocket-id-controller@public.service
 # Restart when the config baked into the image is replaced on disk.
-X-Restart-Triggers=/etc/vikunja/config.yml
+X-Restart-Triggers=/etc/vikunja/config.yml /etc/hub.env
 
 [Service]
-ExecStart=/usr/local/bin/vikunja web --config /etc/vikunja/config.yml
+# VIKUNJA_<KEY> overrides config.yml; systemd expands ${HUB_DOMAIN} on
+# command lines only.
+EnvironmentFile=/etc/hub.env
+ExecStart=/usr/bin/env VIKUNJA_SERVICE_PUBLICURL=https://vikunja.${HUB_DOMAIN} \
+    VIKUNJA_AUTH_OPENID_PROVIDERS_POCKETID_AUTHURL=https://id.${HUB_DOMAIN} \
+    /usr/local/bin/vikunja web --config /etc/vikunja/config.yml
 # The Pocket ID client secret (auth.openid.providers.pocketid in config.yml).
 LoadCredential=client-secret:/var/lib/pocket-id-controller/public/vikunja.secret
 Restart=on-failure

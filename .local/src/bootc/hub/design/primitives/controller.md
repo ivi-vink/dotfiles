@@ -15,6 +15,7 @@ Erlang VM (`pocket-id-controller/`).
 | Input                   | Source                                                      |
 | ----------------------- | ----------------------------------------------------------- |
 | `POCKET_ID_URL`         | `rootfs/etc/pocket-id-controller/<instance>.env`            |
+| `HUB_DOMAIN`            | `rootfs/etc/hub.env`, put into the client files             |
 | `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
 | `STATE_DIRECTORY`       | systemd, from `StateDirectory=`                             |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |

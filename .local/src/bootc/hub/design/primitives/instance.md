@@ -5,23 +5,28 @@ last-verified: 2026-11-27 @ 8b4fa2c
 
 # Instance
 
-An instance is one Pocket ID process. The image runs two from one template
-unit, `pocket-id@public` and `pocket-id@local`
-(`rootfs/etc/systemd/system/pocket-id@.service`).
+An instance is one Pocket ID process. The image runs one, `pocket-id@public`,
+from a template unit (`rootfs/etc/systemd/system/pocket-id@.service`).
 
-| Instance | Origin                       | Listener         | Controller |
-| -------- | ---------------------------- | ---------------- | ---------- |
-| `public` | `https://id.vinkies.net`     | `127.0.0.1:1411` | yes        |
-| `local`  | `https://id.local.localhost` | `127.0.0.1:1412` | no         |
+| Instance | Origin                    | Listener         | Controller |
+| -------- | ------------------------- | ---------------- | ---------- |
+| `public` | `https://id.$HUB_DOMAIN`  | `127.0.0.1:1411` | yes        |
 
-Each instance reads its settings from `rootfs/etc/pocket-id/<instance>.env`
+An instance reads its settings from `rootfs/etc/pocket-id/<instance>.env`
 and keeps its state in `/var/lib/pocket-id/<instance>`.
 
-## Why two instances
+## One origin, switched by `HUB_DOMAIN`
 
 Pocket ID builds every URL it hands out from `APP_URL`, and passkeys are bound
-to that origin. A passkey registered at one origin does not work at the other.
-So each origin needs its own instance, with its own users.
+to that origin. The unit sets `APP_URL=https://id.${HUB_DOMAIN}` from
+`/etc/hub.env`. The image bakes `vinkies.net`; `make run` mounts
+`local.localhost` over it. Everything else that names the origin follows the
+same variable: Traefik's route rules, the apps' issuer URLs and the
+[client](./client.md) callback URLs. So the whole sign-in chain moves in one
+switch.
+
+Users survive a switch, but a passkey works only under the domain it was
+registered at.
 
 ## Keys generated on first boot
 
@@ -32,17 +37,10 @@ So each origin needs its own instance, with its own users.
 
 Neither is baked into the image, so every deployment gets its own. An
 instance only accepts the API key when its env file sets
-`STATIC_API_KEY_FILE`. Only `public.env` sets it.
+`STATIC_API_KEY_FILE`. `public.env` sets it.
 
 ## The static API user
 
 Pocket ID creates an admin user called "Static API User" the first time a
 request uses the static key. Requests with the key act as that user. If the
 env file stops setting the key, Pocket ID deletes that user at startup.
-
-## Adding a controller to `local`
-
-**Not built.** It needs three things: `rootfs/etc/pocket-id-controller/local.env`
-with `POCKET_ID_URL=http://127.0.0.1:1412`, a `local/` directory of
-[client](./client.md) files, and `STATIC_API_KEY_FILE` in `local.env` for
-Pocket ID. Then enable `pocket-id-controller@local` in the Containerfile.

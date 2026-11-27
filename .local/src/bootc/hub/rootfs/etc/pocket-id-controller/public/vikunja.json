@@ -1,6 +1,6 @@
 {
   "id": "vikunja",
   "name": "Vikunja",
-  "callbackURLs": ["https://vikunja.vinkies.net/auth/openid/pocketid"],
-  "launchURL": "https://vikunja.vinkies.net"
+  "callbackURLs": ["https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid"],
+  "launchURL": "https://vikunja.${HUB_DOMAIN}"
 }

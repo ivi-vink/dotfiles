@@ -6,14 +6,18 @@ Wants=network-online.target
 # The container talks to rootful podman through the socket mounted at
 # /var/run/docker.sock.
 Requires=podman.socket
+X-Restart-Triggers=/etc/hub.env
 
 [Service]
 # --rm replaces docker's --restart unless-stopped: systemd restarts the
 # service, podman removes the container on exit. rm -f clears a stale
 # container left by an unclean shutdown so --name does not collide.
+# HOMEPAGE_VAR_HUB_DOMAIN fills {{HOMEPAGE_VAR_HUB_DOMAIN}} in services.yaml.
+EnvironmentFile=/etc/hub.env
 ExecStartPre=-/usr/bin/podman rm -f homepage
 ExecStart=/usr/bin/podman run --rm --name homepage \
-    -e HOMEPAGE_ALLOWED_HOSTS=hub.vinkies.net,hub.local.localhost,localhost \
+    -e HOMEPAGE_ALLOWED_HOSTS=hub.${HUB_DOMAIN},localhost \
+    -e HOMEPAGE_VAR_HUB_DOMAIN=${HUB_DOMAIN} \
     -e PUID=1000 \
     -e PGID=1000 \
     -p 3000:3000 \
