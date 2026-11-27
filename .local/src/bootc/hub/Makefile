@@ -13,6 +13,7 @@
 #   make install-remote  install rex and claude on VM_HOST
 #   make install-exo     install the Exoscale CLI
 #   make template        upload the qcow2 to Exoscale and register an instance template
+#   make deploy          make template, start an Exoscale instance from it, install the age key
 #   make passwd          print a bcrypt hash for Traefik basic auth
 #   make yubikey-clear   delete the YubiKey's passkeys for CERT_DOMAIN
 #   make clean           remove build output
@@ -66,6 +67,9 @@ SOS_ZONE   ?= ch-gva-2
 SOS_OBJECT ?= $(IMAGE_NAME).qcow2
 SOS_URL    ?= https://sos-$(SOS_ZONE).exo.io/$(SOS_BUCKET)/$(SOS_OBJECT)
 TEMPLATE   ?= $(IMAGE_NAME)
+INSTANCE_TYPE ?= standard.small
+# Created on first deploy with ssh, http and https open to the world.
+SECURITY_GROUP ?= $(IMAGE_NAME)
 
 # --- Traefik ----------------------------------------------------------------
 # A local CA signs the wildcard certificate Traefik serves by default. The
@@ -103,7 +107,7 @@ AGE_KEY     ?= ca/hub-age.key
 HUB_AGE_KEY ?= /etc/hub/age.key
 
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
-	install-remote install-exo template passwd yubikey-clear \
+	install-remote install-exo template deploy passwd yubikey-clear \
 	age-key rekey install-age-key clean
 
 # Generated once; its public key fills the age: line of the secretfs/ rule
@@ -121,10 +125,13 @@ age-key: $(AGE_KEY)
 rekey:
 	find $(SECRET_DIR) -type f -exec sops updatekeys --yes {} \;
 
+# $(call install_age_key,DEST) puts the hub's age key on DEST over ssh.
+install_age_key = sops --decrypt $(AGE_KEY) | $(SSH) $(1) \
+	'mkdir -p $(dir $(HUB_AGE_KEY)) && (umask 077 && cat > $(HUB_AGE_KEY)) && \
+	systemctl restart hub-secrets && systemd-tmpfiles --create'
+
 install-age-key: $(AGE_KEY)
-	sops --decrypt $(AGE_KEY) | $(SSH) $(SSH_DEST) \
-		'mkdir -p $(dir $(HUB_AGE_KEY)) && (umask 077 && cat > $(HUB_AGE_KEY)) && \
-		systemctl restart hub-secrets && systemd-tmpfiles --create'
+	$(call install_age_key,$(SSH_DEST))
 
 # make run mounts it as the container's HUB_AGE_KEY.
 $(OUTPUT_DIR)/age.key: $(AGE_KEY)
@@ -305,6 +312,25 @@ template:
 	awk -v name='$(TEMPLATE)' -v keep="$$id" \
 		'{ id = $$1; sub(/^[^ ]+ /, "") } $$0 == name && id != keep { print id }' | \
 	xargs -r -n1 $(EXO) compute instance-template delete --force --zone $(SOS_ZONE)
+
+# Logs in as root with the key bin/blueprint baked in; install-age-key needs
+# root to write HUB_AGE_KEY and restart hub-secrets.
+deploy: template $(AGE_KEY)
+	$(EXO) compute security-group show '$(SECURITY_GROUP)' >/dev/null 2>&1 || { \
+		$(EXO) compute security-group create '$(SECURITY_GROUP)' && \
+		for port in 22 80 443; do \
+			$(EXO) compute security-group rule add '$(SECURITY_GROUP)' \
+				--protocol tcp --port $$port --network 0.0.0.0/0 || exit 1; \
+		done; }
+	ip=$$($(EXO) compute instance create '$(VM_NAME)' \
+		--template '$(TEMPLATE)' --template-visibility private \
+		--instance-type $(INSTANCE_TYPE) --security-group '$(SECURITY_GROUP)' \
+		--zone $(SOS_ZONE) -O text --output-template '{{.IPAddress}}') && \
+	echo "$(VM_NAME) is at $$ip, waiting for ssh" && \
+	tries=60 && until $(SSH) -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new root@$$ip true 2>/dev/null; do \
+		tries=$$((tries - 1)); test $$tries -gt 0 || { echo "deploy: no ssh on $$ip" >&2; exit 1; }; sleep 5; \
+	done && \
+	$(call install_age_key,root@$$ip)
 
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
