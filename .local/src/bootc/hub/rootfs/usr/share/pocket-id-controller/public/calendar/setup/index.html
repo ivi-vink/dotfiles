@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  How to connect a calendar/contacts app to Radicale. Served by
+  pocket-id-controller@public on calendar.$HUB_DOMAIN/setup/, without auth.
+  app.js fills in the server address from location.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Set up calendar and contacts</title>
+<style>
+  :root { color-scheme: light dark; --muted: #6b7280; --line: #d1d5db; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  section { border: 1px solid var(--line); border-radius: .5rem; padding: 0 1rem 1rem; margin: 1rem 0; }
+  code { background: rgba(127,127,127,.12); padding: .1rem .3rem; border-radius: .3rem; }
+  .muted { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Set up calendar and contacts</h1>
+<p>This server keeps your calendars (CalDAV) and contacts (CardDAV) and syncs them with your
+  phone and computer.</p>
+
+<section>
+  <h2>Your login</h2>
+  <p>The calendar has its own username and password, separate from your hub sign-in.
+    <strong>Ask the admin for them.</strong> They will share them with you.</p>
+  <p class="muted">Why a separate password? Calendar and contacts apps (for example on iPhone)
+    can only log in with a plain username and password ("basic auth"). They cannot use the hub's
+    sign-in page, so this is the one way that works with every app.</p>
+</section>
+
+<section>
+  <h2>Server address</h2>
+  <p><code class="url">https://calendar.example.org</code></p>
+  <p>Most apps only need the server name <code class="host">calendar.example.org</code> and find
+    your calendars and contacts themselves.</p>
+</section>
+
+<section>
+  <h2>iPhone and iPad</h2>
+  <ol>
+    <li>Open <strong>Settings → Apps → Calendar → Calendar Accounts → Add Account → Other →
+      Add CalDAV Account</strong>. (On older iOS: Settings → Calendar → Accounts.)</li>
+    <li>Server: <code class="host">calendar.example.org</code>; User Name and Password: from the
+      admin. Tap <strong>Next</strong>.</li>
+    <li>For contacts, do the same under <strong>Contacts</strong> with <strong>Add CardDAV
+      Account</strong>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Mac</h2>
+  <p>Calendar → Settings → Accounts → <strong>+</strong> → Other CalDAV Account. Account Type
+    "Manual", server <code class="host">calendar.example.org</code>. For contacts use Contacts →
+    Settings → Accounts the same way (CardDAV).</p>
+</section>
+
+<section>
+  <h2>Android</h2>
+  <p>Install <a href="https://www.davx5.com/">DAVx⁵</a>, add an account with "Login with URL and
+    user name", URL <code class="url">https://calendar.example.org</code>, and your username and
+    password. Your calendars then show up in the phone's calendar and contacts apps.</p>
+</section>
+
+<section>
+  <h2>Thunderbird and others</h2>
+  <p>Add a CalDAV calendar or CardDAV address book with the server address above and your
+    username and password.</p>
+</section>
+
+<section>
+  <h2>In the browser</h2>
+  <p>Open <a class="url" href="/">https://calendar.example.org</a> to make new calendars or
+    address books, or to download them.</p>
+</section>
+
+<script src="/setup/app.js"></script>
+</body>
+</html>

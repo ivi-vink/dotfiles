@@ -3,7 +3,7 @@
   Connect an AI assistant to Vikunja: creates a Vikunja API token for the
   MCP endpoint (/api/v2/mcp) with the user's Vikunja login, lists and deletes
   older ones, and shows the setup to copy. Served by
-  pocket-id-controller@public on vikunja.$HUB_DOMAIN/mcp-token/, the same
+  pocket-id-controller@public on vikunja.$HUB_DOMAIN/setup/, the same
   origin as Vikunja, so app.js can use Vikunja's login from localStorage, or
   log in through Vikunja's OpenID provider and come back here (this page is a
   registered callback URL of the "vikunja" Pocket ID client).
@@ -105,6 +105,6 @@
   </section>
 </div>
 
-<script src="/mcp-token/app.js"></script>
+<script src="/setup/app.js"></script>
 </body>
 </html>

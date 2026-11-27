@@ -13,11 +13,20 @@ http:
     # The "connect an AI assistant" page, served by pocket-id-controller@public
     # on Vikunja's origin so it can use the Vikunja login. Its longer rule
     # outranks the catch-all router above.
-    vikunja-mcp-token:
-      rule: 'Host(`vikunja.{{ env "HUB_DOMAIN" }}`) && (Path(`/mcp-token`) || PathPrefix(`/mcp-token/`))'
+    vikunja-setup:
+      rule: 'Host(`vikunja.{{ env "HUB_DOMAIN" }}`) && (Path(`/setup`) || PathPrefix(`/setup/`))'
       entryPoints:
       - websecure
+      middlewares:
+      - vikunja-pages-prefix
       service: pocket-id-controller-pages
+
+  middlewares:
+    # Every app host has its page at /setup/; the prefix picks this host's
+    # directory under /usr/share/pocket-id-controller/public/.
+    vikunja-pages-prefix:
+      addPrefix:
+        prefix: /vikunja
 
   services:
     pocket-id-controller-pages:

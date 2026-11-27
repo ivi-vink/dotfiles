@@ -74,7 +74,11 @@ the same origin.
 
 | Page                                   | URL                                  | Does                                                                                         |
 | -------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `public/mcp-token/` (`index.html`, `app.js`) | `https://vikunja.$HUB_DOMAIN/mcp-token/` | Makes, lists and deletes a user's Vikunja API key for `/api/v2/mcp`, and shows the setup to copy |
+| `public/vikunja/setup/` (`index.html`, `app.js`) | `https://vikunja.$HUB_DOMAIN/setup/` | Makes, lists and deletes a user's Vikunja API key for `/api/v2/mcp`, and shows the setup to copy |
+| `public/calendar/setup/` (`index.html`, `app.js`) | `https://calendar.$HUB_DOMAIN/setup/` | Tells users how to add the CalDAV/CardDAV account to their apps, with the basic-auth login the admin shares |
+
+Each host's Traefik router adds the host's directory as a prefix
+(`addPrefix`), so every app keeps its page at `/setup/`.
 
 The MCP page reads the Vikunja web app's login (`localStorage` `token`), so a
 user must be logged in to Vikunja in the same browser. Its keys get every

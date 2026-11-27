@@ -4,12 +4,20 @@
 # {{HOMEPAGE_VAR_HUB_DOMAIN}} is passed by homepage.service (/etc/hub.env).
 - Hub:
     - Calendar:
-        href: https://hub.{{HOMEPAGE_VAR_HUB_DOMAIN}}/calendar
+        href: https://calendar.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Radicale CalDAV/CardDAV
+        icon: radicale.png
+    - Calendar setup:
+        href: https://calendar.{{HOMEPAGE_VAR_HUB_DOMAIN}}/setup/
+        description: Connect your phone or computer to the calendar
         icon: radicale.png
     - Todo:
         href: https://vikunja.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Vikunja to-do lists
+        icon: vikunja.png
+    - Todo setup:
+        href: https://vikunja.{{HOMEPAGE_VAR_HUB_DOMAIN}}/setup/
+        description: Connect an AI assistant to Vikunja
         icon: vikunja.png
     - VPN:
         href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}

@@ -1,33 +1,33 @@
 # Traefik serves the hub over TLS on the websecure entry point (see
-# entrypoints.yaml); this route exposes Radicale under
-# https://hub.$HUB_DOMAIN/calendar (see pocket-id.yaml) and proxies to its loopback listener.
+# traefik.yaml); this route exposes Radicale under
+# https://calendar.$HUB_DOMAIN (see pocket-id.yaml) and proxies to its
+# loopback listener. radicale-chain (radicale-middleware-chain.yaml) is
+# Traefik basicAuth: CalDAV/CardDAV clients only speak basic auth.
 http:
   routers:
     radicale:
-      rule: 'Host(`hub.{{ env "HUB_DOMAIN" }}`) && PathPrefix(`/calendar`)'
+      rule: 'Host(`calendar.{{ env "HUB_DOMAIN" }}`)'
       entryPoints:
       - websecure
       middlewares:
       - radicale-chain
-      - radicale-script-name
-      - radicale-strip-prefix
       service: radicale-local
+    # The setup instructions, served by pocket-id-controller@public without
+    # auth, since they are read before a client is set up. Its longer rule
+    # outranks the catch-all router above.
+    radicale-setup:
+      rule: 'Host(`calendar.{{ env "HUB_DOMAIN" }}`) && (Path(`/setup`) || PathPrefix(`/setup/`))'
+      entryPoints:
+      - websecure
+      middlewares:
+      - radicale-pages-prefix
+      service: pocket-id-controller-pages
 
   middlewares:
-    # Radicale takes the script name to strip from the request URI from the
-    # X-Script-Name header (WSGI SCRIPT_NAME), so it generates correct
-    # absolute paths under /calendar while seeing the unprefixed URI.
-    radicale-script-name:
-      headers:
-        customRequestHeaders:
-          X-Script-Name: "/calendar"
-
-    # Per the Radicale docs (https://radicale.org/v3.html#reverse-proxy) the
-    # proxy must remove the location from the URL path forwarded upstream.
-    radicale-strip-prefix:
-      stripPrefix:
-        prefixes:
-        - /calendar
+    # See vikunja-pages-prefix in vikunja.yaml.
+    radicale-pages-prefix:
+      addPrefix:
+        prefix: /calendar
 
   services:
     radicale-local:

@@ -1,6 +1,6 @@
 //// Serves the static pages in $PAGES_DIRECTORY on 127.0.0.1:$PAGES_PORT.
 //// Traefik routes selected paths of app hosts here, so a page shares its
-//// app's origin (e.g. /mcp-token/ on vikunja.$HUB_DOMAIN, which reads the
+//// app's origin (e.g. /setup/ on vikunja.$HUB_DOMAIN, which reads the
 //// Vikunja login from localStorage).
 
 import gleam/bytes_tree

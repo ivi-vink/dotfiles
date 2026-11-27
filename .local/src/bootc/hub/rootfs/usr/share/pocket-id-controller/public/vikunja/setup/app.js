@@ -5,7 +5,7 @@
 "use strict";
 
 const TITLE = "Assistant key (MCP)";
-const PAGE = location.origin + "/mcp-token/";
+const PAGE = location.origin + "/setup/";
 const $ = (id) => document.getElementById(id);
 let pageLogin = null;
 
@@ -129,7 +129,7 @@ async function provider() {
 async function signIn() {
   const p = await provider();
   const state = crypto.randomUUID();
-  sessionStorage.setItem("mcp-token-state", state);
+  sessionStorage.setItem("setup-state", state);
   location.assign(p.auth_url + "?" + new URLSearchParams({
     client_id: p.client_id,
     redirect_uri: PAGE,
@@ -142,8 +142,8 @@ async function signIn() {
 // Back from the provider: trade the code for a Vikunja login token.
 async function finishSignIn(params) {
   history.replaceState(null, "", PAGE); // drop ?code= from the address bar
-  const expected = sessionStorage.getItem("mcp-token-state");
-  sessionStorage.removeItem("mcp-token-state");
+  const expected = sessionStorage.getItem("setup-state");
+  sessionStorage.removeItem("setup-state");
   if (params.get("error")) throw new Error(params.get("error_description") || params.get("error"));
   if (!expected || params.get("state") !== expected) throw new Error("the login did not start on this page; try again");
   const p = await provider();

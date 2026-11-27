@@ -3,7 +3,7 @@
   "name": "Vikunja",
   "callbackURLs": [
     "https://vikunja.${HUB_DOMAIN}/auth/openid/pocketid",
-    "https://vikunja.${HUB_DOMAIN}/mcp-token/"
+    "https://vikunja.${HUB_DOMAIN}/setup/"
   ],
   "launchURL": "https://vikunja.${HUB_DOMAIN}"
 }
