@@ -35,7 +35,9 @@
     ("C-c g" . kladblok-menu)))
 
 (use-package project
-  :demand t)
+  :demand t
+  :config
+  (add-to-list 'project-vc-extra-root-markers "Containerfile"))
 
 (use-package org-latex-preview
   :load-path "~/Programming/ThirdParty/org-mode/lisp"

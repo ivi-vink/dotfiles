@@ -40,5 +40,25 @@
     }
   },
   "tui": "fullscreen",
-  "respondToBashCommands": false
+  "respondToBashCommands": false,
+  "env": {
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1"
+  },
+  "disableClaudeAiConnectors": true,
+  "skillOverrides": {
+    "docx": "off",
+    "pptx": "off",
+    "xlsx": "off",
+    "built-in-browser": "off",
+    "chrome-browser": "off",
+    "artifact-emulator": "off",
+    "google-workspace": "off",
+    "morning": "off",
+    "import-memory": "off",
+    "docs": "off",
+    "deep-research": "off",
+    "pdf": "name-only",
+    "skill-creator": "user-invocable-only",
+    "anthropic-skills:computer-use": "off"
+  }
 }
