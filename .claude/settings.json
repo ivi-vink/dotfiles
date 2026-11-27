@@ -40,5 +40,5 @@
     }
   },
   "tui": "fullscreen",
-  "theme": "light-daltonized"
+  "respondToBashCommands": false
 }
