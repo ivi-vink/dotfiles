@@ -261,15 +261,22 @@ install-exo:
 	command -v exo || curl -fsSL https://raw.githubusercontent.com/exoscale/cli/master/install-latest.sh | sh
 
 # Exoscale downloads the template from SOS_URL, so the object is public-read.
+# Older private templates named TEMPLATE are deleted once the new one registers.
 template:
 	$(EXO) storage list | grep -q '$(SOS_BUCKET)' || \
 		$(EXO) storage mb sos://$(SOS_BUCKET) --zone $(SOS_ZONE)
 	$(EXO) storage upload --acl public-read \
 		$(OUTPUT_DIR)/$(IMAGE_NAME).qcow2 \
 		sos://$(SOS_BUCKET)/$(SOS_OBJECT)
-	$(EXO) compute instance-template register $(TEMPLATE) $(SOS_URL) \
+	id=$$($(EXO) compute instance-template register '$(TEMPLATE)' $(SOS_URL) \
 		$$(md5sum $(OUTPUT_DIR)/$(IMAGE_NAME).qcow2 | cut -d' ' -f1) \
-		--zone $(SOS_ZONE) --build $$(date -u +%Y%m%dT%H%M%SZ)
+		--zone $(SOS_ZONE) --build $$(date -u +%Y%m%dT%H%M%SZ) \
+		-O text --output-template '{{.ID}}') && echo "registered $$id" && \
+	$(EXO) compute instance-template list --visibility private --zone $(SOS_ZONE) \
+		-O text --output-template '{{.ID}} {{.Name}}' | \
+	awk -v name='$(TEMPLATE)' -v keep="$$id" \
+		'{ id = $$1; sub(/^[^ ]+ /, "") } $$0 == name && id != keep { print id }' | \
+	xargs -r -n1 $(EXO) compute instance-template delete --force --zone $(SOS_ZONE)
 
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
