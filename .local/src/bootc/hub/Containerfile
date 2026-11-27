@@ -22,6 +22,13 @@ FROM docker.io/vikunja/vikunja:2.8.0 AS vikunja
 # OAuth2 Proxy (forward auth for Homepage) is another static Go binary.
 FROM quay.io/oauth2-proxy/oauth2-proxy:v7.15.6 AS oauth2-proxy
 
+# Vaultwarden (Bitwarden-compatible password manager) is a Rust binary plus
+# the web-vault static files. The Alpine image's binary links musl, so take
+# the Debian one: it needs glibc <= 2.39 (EL10 has 2.39) and the libpq and
+# mariadb-connector-c libraries installed below. Pinned because it runs
+# database migrations on start; SSO needs >= 1.35.
+FROM docker.io/vaultwarden/server:1.37.5 AS vaultwarden
+
 # The Pocket ID client controller (pocket-id-controller/), a Gleam program
 # exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
 # newer than the Erlang RPM installed below. Dependencies are pinned by
@@ -54,7 +61,8 @@ ARG ERLANG_SHA256=af5b775a6c023f9a5f1659fc445055e2db5650f3d07774534d0d8643909016
 RUN curl -fsSL -o /tmp/erlang.rpm "$ERLANG_RPM" && \
     echo "$ERLANG_SHA256  /tmp/erlang.rpm" | sha256sum -c && \
     dnf -y install epel-release && \
-    dnf -y install radicale3 podman-compose python3-pip gnupg2 /tmp/erlang.rpm && \
+    dnf -y install radicale3 podman-compose python3-pip gnupg2 /tmp/erlang.rpm \
+        libpq mariadb-connector-c && \
     rm /tmp/erlang.rpm && \
     python3 -m pip install --break-system-packages --no-cache-dir \
         --no-deps duplicity==3.2.1 && \
@@ -70,6 +78,8 @@ COPY --from=headscale --chown=root:root /ko-app/headscale /usr/local/bin/headsca
 COPY --from=pocket-id --chown=root:root /app/pocket-id /usr/local/bin/pocket-id
 COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/local/bin/vikunja
 COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/local/bin/oauth2-proxy
+COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/local/bin/vaultwarden
+COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web-vault/
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
@@ -90,7 +100,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # oauth2-proxy forward auth in front of Homepage with the system.
 # podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
-RUN systemctl enable rshared-root radicale traefik headscale vikunja homepage \
+RUN systemctl enable rshared-root radicale traefik headscale vikunja vaultwarden homepage \
     pocket-id@public pocket-id-controller@public oauth2-proxy \
     podman.socket duplicity-backup.timer
 

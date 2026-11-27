@@ -42,9 +42,10 @@ itself one of the controller's clients.
 | Vikunja      | `vikunja`      | Its own OIDC login, next to local users | `clientsecret.file` in config  |
 | Headscale    | `headscale`    | Its own OIDC login, with PKCE           | `oidc.client_secret_path`      |
 | oauth2-proxy | `oauth2-proxy` | Forward auth for Homepage               | `--client-secret-file`         |
+| Vaultwarden  | `vaultwarden`  | Its own OIDC login, with PKCE; master password still unlocks the vault | `SSO_CLIENT_SECRET_FILE` |
 | Radicale     | none           | Traefik basicAuth                       | not applicable                 |
 
-All three clients live in the `public` instance. Their issuer is
+All four clients live in the `public` instance. Their issuer is
 `https://id.$HUB_DOMAIN`, so each app reaches Pocket ID through Traefik over
 the public name. The controller reaches it on loopback instead.
 
@@ -55,7 +56,8 @@ pocket-id@public          generates encryption-key and static-api-key
   └─ pocket-id-controller@public   Type=notify, ready after the first full pass
        ├─ vikunja                  LoadCredential=client-secret:…/vikunja.secret
        ├─ headscale                LoadCredential=client-secret:…/headscale.secret
-       └─ oauth2-proxy             LoadCredential=client-secret:…/oauth2-proxy.secret
+       ├─ oauth2-proxy             LoadCredential=client-secret:…/oauth2-proxy.secret
+       └─ vaultwarden              LoadCredential=client-secret:…/vaultwarden.secret
 ```
 
 The apps use `Wants=` and `After=` on the controller, not `Requires=`. Once

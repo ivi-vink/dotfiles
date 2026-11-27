@@ -19,7 +19,8 @@ depend on a primitive, give it a doc under `enablers/`.
   (`rootfs/etc/traefik/config/radicale-middleware-chain.yaml`).
 - **Homepage**: the dashboard, run in podman and seeded into
   `/var/lib/homepage` on boot (`rootfs/etc/systemd/system/homepage.service`).
-- **Backups**: duplicity sends `/var/lib/radicale` and `/var/lib/vikunja` to
+- **Backups**: duplicity sends `/var/lib/radicale`, `/var/lib/vikunja` and
+  `/var/lib/vaultwarden` to
   S3 daily. Pocket ID and controller state are not backed up. A lost secret
   file is regenerated, as [secret](./primitives/secret.md) describes; a lost
   Pocket ID instance loses its users and passkeys
