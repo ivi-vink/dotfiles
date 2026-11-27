@@ -13,7 +13,7 @@ Commit git index with magit using `emacsclient --eval`. If index is empty adds a
 
 1. Read the changes to be committed: `git -C <repo> diff --cached`. If that is empty, read `git -C <repo> diff` and `git -C <repo> status` instead, since everything will be staged.
 2. Invoke the `ponytail` skill and write the commit message from those changes.
-3. Load `agent-skill-magit-commit.el` from this skill's base directory and run:
+3. Load `agent-skill-magit-commit.el` from this skill's base directory and run the command below. If the editor's Emacs frame runs in a Rex pane, it focuses that pane:
 
 ```sh
 emacsclient --eval "$(cat <<'EOF'

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Show the git worktree diff (vs HEAD, or $1) in Emacs magit, and focus
+# the Rex pane of the frame showing it.
+top=$(git rev-parse --show-toplevel) || exit
+emacsclient --eval "
+(let ((default-directory \"$top/\"))
+  (require 'magit)
+  (magit-diff-working-tree ${1:+\"$1\"})
+  (when-let* ((block (getenv \"REX_BLOCK\" (selected-frame))))
+    (let ((process-environment (frame-parameter nil 'environment)))
+      (call-process \"rex\" nil 0 nil \"focus\" block))))" >/dev/null
