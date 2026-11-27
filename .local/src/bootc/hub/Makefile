@@ -13,6 +13,7 @@
 #   make sos-upload      upload the qcow2 to Exoscale Object Storage, public
 #   make sos-public/sos-private  set the uploaded object's ACL
 #   make passwd          print a bcrypt hash for Traefik basic auth
+#   make yubikey-clear   delete the YubiKey's passkeys for CERT_DOMAIN
 #   make clean           remove build output
 #
 # Override variables on the command line, e.g. make PODMAN='sudo podman' qcow2
@@ -84,11 +85,15 @@ CA_CERT     ?= rootfs/etc/pki/ca-trust/source/anchors/hub-ca.crt
 CA_DAYS     ?= 7300
 BCRYPT_COST ?= 12
 
+# --- YubiKey ----------------------------------------------------------------
+# make yubikey-clear CERT_DOMAIN=$(CERT_PUBLIC_DOMAIN) clears the production passkeys.
+YKMAN ?= mise exec pipx:yubikey-manager -- ykman
+
 SECRET_DIR ?= secretfs
 ROOTFS_DIR ?= rootfs
 
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
-	install-remote install-exo sos-upload sos-public sos-private passwd secrets clean
+	install-remote install-exo sos-upload sos-public sos-private passwd secrets yubikey-clear clean
 
 # Generated once, so a CA clients already trust stays valid. The key is
 # committed only sops-encrypted; delete $(CA_KEY) and $(SECRET_CERT_KEY) to
@@ -265,6 +270,19 @@ sos-private:
 # Traefik basicAuth takes bcrypt, not argon2.
 passwd:
 	@htpasswd -niB -C $(BCRYPT_COST) user | cut -d: -f2-
+
+# Deletes every passkey whose RP ID is CERT_DOMAIN or a subdomain of it,
+# after one confirmation. The PIN is asked once and passed to each ykman call.
+yubikey-clear:
+	@printf 'YubiKey FIDO PIN: ' && stty -echo && read -r pin; stty echo; echo; \
+	creds=$$($(YKMAN) fido credentials list --csv --pin "$$pin" | \
+		awk -F, -v d='$(CERT_DOMAIN)' 'NR > 1 && ($$2 == d || substr($$2, length($$2) - length(d)) == "." d)') || exit 1; \
+	test -n "$$creds" || { echo "yubikey-clear: no passkeys for $(CERT_DOMAIN)"; exit 0; }; \
+	echo "$$creds" | cut -d, -f2-4; \
+	printf 'Delete these passkeys? [y/N] ' && read -r ok && test "$$ok" = y || exit 1; \
+	echo "$$creds" | cut -d, -f1 | while read -r id; do \
+		$(YKMAN) fido credentials delete --force --pin "$$pin" "$$id" || exit 1; \
+	done
 
 # Decrypt secretfs/ into rootfs/ and gitignore the plaintext.
 # Edit a secret with: sops edit secretfs/etc/<path>
