@@ -171,6 +171,8 @@ $(CA_KEY):
 
 # Delete $(SECRET_CERT_KEY) to issue a new certificate (at the latest every
 # CERT_DAYS). Order-only on the CA: a fresh checkout's mtimes must not reissue.
+# Never CERT_PUBLIC_DOMAIN: Traefik requests no Let's Encrypt certificate for a
+# name a configured certificate already covers, the default one included.
 SECRET_CERT_KEY ?= $(SECRET_DIR)/$(CERT_DIR:rootfs/%=%)/server.key
 $(SECRET_CERT_KEY): | $(CA_KEY)
 	mkdir -p $(CERT_DIR) $(@D)
@@ -182,7 +184,7 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 		-out $(CERT_DIR)/server.crt \
 		-days $(CERT_DAYS) \
 		-subj "/CN=$(CERT_DOMAIN)" \
-		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PUBLIC_DOMAIN),DNS:*.$(CERT_PRIVATE_DOMAIN)" \
+		-addext "subjectAltName=DNS:$(CERT_DOMAIN),DNS:*.$(CERT_DOMAIN),DNS:*.$(CERT_PRIVATE_DOMAIN)" \
 		-addext "basicConstraints=critical,CA:FALSE" \
 		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
 		-addext "extendedKeyUsage=serverAuth")
