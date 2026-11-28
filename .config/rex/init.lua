@@ -26,17 +26,23 @@ local function focused_block(ctx)
   return assert(block, "no focused pane")
 end
 
--- Open the focused pane's working directory in Emacs, in a new pane to its right.
+-- Open the focused pane's working directory in Emacs, in a new pane split like
+-- cmd+enter (pane.split.auto): along the pane's longer side in pixels.
 rex.action{
   name  = "open_dir_in_emacs",
   title = "Open Directory in Emacs",
   run   = function(ctx)
     local block = focused_block(ctx)
-    local p = assert(rex.call("block.method", { session_id = ctx.session_id, block_id = block, method = "process" }))
+    local function method(name)
+      return assert(rex.call("block.method", { session_id = ctx.session_id, block_id = block, method = name }))
+    end
+    local p = method("process")
     local dir = (p.foreground and p.foreground.cwd) or (p.child and p.child.cwd)
     assert(dir, "the focused pane has no working directory")
+    local s = method("size")
+    local wide = s.columns * s.cell_width_px >= s.rows * s.cell_height_px
     assert(rex.session.new_split{
-      anchor_id = block, direction = "horizontal", side = "after", focus = true,
+      anchor_id = block, direction = wide and "horizontal" or "vertical", side = "after", focus = true,
       layout = rex.layout.block{
         flavor = "com.superlogical.terminal.shell",
         options = { cwd = dir, command = { "emacsclient", "-nw", "-a", "", dir } },
