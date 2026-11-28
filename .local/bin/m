@@ -1,0 +1,2 @@
+#!/bin/sh
+exec $EDITOR --eval "(progn (magit-status) (delete-other-windows))"

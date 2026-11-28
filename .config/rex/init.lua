@@ -26,32 +26,46 @@ local function focused_block(ctx)
   return assert(block, "no focused pane")
 end
 
--- Open the focused pane's working directory in Emacs, in a new pane split like
--- cmd+enter (pane.split.auto): along the pane's longer side in pixels.
+-- Run command(dir) in a new pane at the focused pane's working directory, split
+-- like cmd+enter (pane.split.auto): along the pane's longer side in pixels.
+local function split_in_dir(ctx, command)
+  local block = focused_block(ctx)
+  local function method(name)
+    return assert(rex.call("block.method", { session_id = ctx.session_id, block_id = block, method = name }))
+  end
+  local p = method("process")
+  local dir = (p.foreground and p.foreground.cwd) or (p.child and p.child.cwd)
+  assert(dir, "the focused pane has no working directory")
+  local s = method("size")
+  local wide = s.columns * s.cell_width_px >= s.rows * s.cell_height_px
+  assert(rex.session.new_split{
+    anchor_id = block, direction = wide and "horizontal" or "vertical", side = "after", focus = true,
+    layout = rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      options = { cwd = dir, command = command(dir) },
+    },
+  })
+  return dir
+end
+
 rex.action{
   name  = "open_dir_in_emacs",
   title = "Open Directory in Emacs",
   run   = function(ctx)
-    local block = focused_block(ctx)
-    local function method(name)
-      return assert(rex.call("block.method", { session_id = ctx.session_id, block_id = block, method = name }))
-    end
-    local p = method("process")
-    local dir = (p.foreground and p.foreground.cwd) or (p.child and p.child.cwd)
-    assert(dir, "the focused pane has no working directory")
-    local s = method("size")
-    local wide = s.columns * s.cell_width_px >= s.rows * s.cell_height_px
-    assert(rex.session.new_split{
-      anchor_id = block, direction = wide and "horizontal" or "vertical", side = "after", focus = true,
-      layout = rex.layout.block{
-        flavor = "com.superlogical.terminal.shell",
-        options = { cwd = dir, command = { "emacsclient", "-nw", "-a", "", dir } },
-      },
-    })
-    return dir
+    return split_in_dir(ctx, function(dir) return { "emacsclient", "-nw", "-a", "", dir } end)
   end,
 }
 rex.bind("shift+cmd+e", "open_dir_in_emacs")
+
+-- The rex server has no EDITOR and no ~/.local/bin on PATH, so go through a login shell.
+rex.action{
+  name  = "open_magit",
+  title = "Open Magit",
+  run   = function(ctx)
+    return split_in_dir(ctx, function() return { "bash", "-lc", "exec m" } end)
+  end,
+}
+rex.bind("cmd+g", "open_magit")
 
 -- Export the transcript of the Claude Code agent in the focused pane (plain
 -- `claude`, or the job open in `claude agents`) and open it with ~/.local/bin/EDITOR.
