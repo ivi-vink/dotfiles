@@ -1,6 +1,8 @@
 #!/bin/sh
 if [ "$IN_EMACS" ]
 then exec emacsclient -nw "$@"
+elif [ -t 0 ] && [ -t 1 ]
+then exec emacsclient -nw "$@" # called from a shell: take over its pane
 elif [ "$REX_BLOCK" ]
 then exec rex run --wait --split=right -b "$REX_BLOCK" -c "$PWD" -- emacsclient -nw "$@" >/dev/null
 else exec wemacsclient "$@"
