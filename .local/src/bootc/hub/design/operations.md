@@ -32,6 +32,15 @@ depend on a primitive, give it a doc under `enablers/`.
   file is regenerated, as [secret](./primitives/secret.md) describes; a lost
   Pocket ID instance loses its users and passkeys
   (`secretfs/etc/duplicity/backup.env`; compose backs up to RustFS instead).
+- **DNS after a redeploy**: the Exoscale resolvers the hub gets from DHCP
+  cache records, and kept answering `id.vinkies.net` with the old hub's
+  address after the record moved. Until the cache expires, point the live
+  connection at public resolvers. The change is runtime only: the saved
+  profile is untouched, and `nmcli device reapply ens3` or a reboot undoes it.
+
+  ```
+  nmcli device modify ens3 ipv4.ignore-auto-dns yes ipv4.dns "9.9.9.9 1.1.1.1"
+  ```
 - **Image build**: `make build` builds the image. `secretfs/` goes in
   sops-encrypted; `hub-secrets.service` decrypts it at boot with the age key
   at `/etc/hub/age.key`, which `make install-age-key` puts on the host
