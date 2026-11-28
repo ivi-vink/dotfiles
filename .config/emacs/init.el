@@ -4,14 +4,15 @@
 (tool-bar-mode -1)
 (menu-bar-mode -1)
 (put 'upcase-region 'disabled nil)
-(set-scroll-bar-mode nil)
+(when (fboundp 'set-scroll-bar-mode) ; absent in builds without X
+  (set-scroll-bar-mode nil))
 (add-to-list 'load-path  "~/.config/emacs/my")
 (let ((dir "~/.config/emacs/my/")
       (file "~/.config/emacs/my/my-loaddefs.el"))
   (loaddefs-generate dir file)
   (load file nil t))
 (setq custom-file "~/.config/emacs/custom.el")
-(load custom-file)
+(load custom-file t)
 (setq backup-directory-alist `(("." . "~/.config/emacs/saves")))
 (setq auto-save-file-name-transforms `((".*" "~/.config/emacs/auto-saves/" t)))
 (setq lock-file-name-transforms
@@ -1002,11 +1003,6 @@ Skip when there is a default and no input yet, so RET still takes it."
 ;;   :config
 ;;   (load-theme 'gruber-darker t))
 
-(use-package lsp-pyright
-  :ensure t
-  :custom
-  (lsp-pyright-langserver-command "pyright"))  ; or lsp-deferred
-
 (use-package auth-source-pass
   :ensure t
   :config
@@ -1119,9 +1115,6 @@ Looks for .venv directory in project root and activates the Python interpreter."
   (add-hook 'lisp-interaction-mode-hook
     (lambda ()
       (local-set-key (kbd "C-c C-j") #'eval-print-last-sexp))))
-
-(use-package vterm
-  :ensure t)
 
 (use-package acp
   :ensure t)
