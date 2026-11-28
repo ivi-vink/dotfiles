@@ -29,6 +29,7 @@
 (package-initialize)
 
 (use-package kladblok
+  :if (file-directory-p "~/Programming/Probe/dayblock")
   :load-path "~/Programming/Probe/dayblock"
   :demand t
   :bind
@@ -40,14 +41,6 @@
   :config
   (add-to-list 'project-vc-extra-root-markers "Containerfile"))
 
-(use-package org-latex-preview
-  :load-path "~/Programming/ThirdParty/org-mode/lisp"
-  :demand t
-  :config
-  ;; Increase preview width
-  (plist-put org-latex-preview-appearance-options :page-width 0.8)
-  (plist-put org-latex-preview-appearance-options :zoom 1.6))
-
 (use-package org
   ;; Local checkout; run `make autoloads' there after pulling.
   :load-path "~/Programming/ThirdParty/org-mode/lisp"
@@ -55,63 +48,6 @@
   (("C-c x" . org-agenda))
   :config
   (setq org-image-actual-width 0.8)
-
-  ;; ;; Use dvisvgm to generate previews
-  ;; ;; You don't need this, it's the default:
-  ;; (setq org-latex-preview-process-default 'dvisvgm)
-
-  ;; Turn on `org-latex-preview-mode', it's built into Org and much faster/more
-  ;; featured than org-fragtog. (Remember to turn off/uninstall org-fragtog.)
-  (add-hook 'org-mode-hook 'org-latex-preview-mode)
-
-  ;; ;; Block C-n, C-p etc from opening up previews when using `org-latex-preview-mode'
-  ;; (setq org-latex-preview-mode-ignored-commands
-  ;;       '(next-line previous-line mwheel-scroll
-  ;;         scroll-up-command scroll-down-command))
-
-  ;; ;; Enable consistent equation numbering
-  ;; (setq org-latex-preview-numbered t)
-
-  ;; Bonus: Turn on live previews.  This shows you a live preview of a LaTeX
-  ;; fragment and updates the preview in real-time as you edit it.
-  ;; To preview only environments, set it to '(block edit-special) instead
-  (setq org-latex-preview-mode-display-live t)
-
-  ;; More immediate live-previews -- the default delay is 1 second
-  (setq org-latex-preview-mode-update-delay 0.25)
-
-  (defun my/org-latex-preview-uncenter (ov)
-    (overlay-put ov 'before-string nil))
-  (defun my/org-latex-preview-recenter (ov)
-    (overlay-put ov 'before-string (overlay-get ov 'justify)))
-  (defun my/org-latex-preview-center (ov)
-    (save-excursion
-      (goto-char (overlay-start ov))
-      (when-let* ((elem (org-element-context))
-                   ((or (eq (org-element-type elem) 'latex-environment)
-                      (string-match-p "^\\\\\\[" (org-element-property :value elem))))
-                   (img (overlay-get ov 'display))
-                   (prop `(space :align-to (- center (0.55 . ,img))))
-                   (justify (propertize " " 'display prop 'face 'default)))
-        (overlay-put ov 'justify justify)
-        (overlay-put ov 'before-string (overlay-get ov 'justify)))))
-  (define-minor-mode org-latex-preview-center-mode
-    "Center equations previewed with `org-latex-preview'."
-    :global nil
-    (if org-latex-preview-center-mode
-      (progn
-        (add-hook 'org-latex-preview-overlay-open-functions
-          #'my/org-latex-preview-uncenter nil :local)
-        (add-hook 'org-latex-preview-overlay-close-functions
-          #'my/org-latex-preview-recenter nil :local)
-        (add-hook 'org-latex-preview-overlay-update-functions
-          #'my/org-latex-preview-center nil :local))
-      (remove-hook 'org-latex-preview-overlay-close-functions
-        #'my/org-latex-preview-recenter)
-      (remove-hook 'org-latex-preview-overlay-update-functions
-        #'my/org-latex-preview-center)
-      (remove-hook 'org-latex-preview-overlay-open-functions
-        #'my/org-latex-preview-uncenter)))
 
   (add-to-list 'org-file-apps '("\\.svg\\'" . "/Applications/Inkscape.app/Contents/MacOS/inkscape %s"))
   (setq org-image-actual-width nil)
@@ -189,8 +125,9 @@
   (add-hook 'post-command-hook #'my/postcommand t)
   (setq org-directory "~/Sync/my/notes")
   (setq org-agenda-files (list org-directory))
-  (kladblok-add-to-agenda nil "log")
-  (kladblok-add-to-agenda nil nil "agenda")
+  (when (featurep 'kladblok)
+    (kladblok-add-to-agenda nil "log")
+    (kladblok-add-to-agenda nil nil "agenda"))
   (setq org-use-speed-commands t)
   (setq org-todo-keywords
     '((sequence "TODO" "|" "DONE" "NOTPLANNED")))
@@ -261,10 +198,11 @@
   (setq org-fold-show-context-detail '((default . canonical)))
   (setq org-refile-targets
     `((nil :maxlevel . 3)
-       (,(append
-           (kladblok-get-paths nil nil "agenda")
-           (kladblok-get-paths nil "log"))
-         :maxlevel . 1)))
+       ,@(when (featurep 'kladblok)
+           `((,(append
+                 (kladblok-get-paths nil nil "agenda")
+                 (kladblok-get-paths nil "log"))
+               :maxlevel . 1)))))
   (setq org-confirm-babel-evaluate nil)
   (setq org-startup-folded t)
   (setq org-default-notes-file (concat org-directory "/agenda.org"))
@@ -290,6 +228,7 @@
     "t" #'org-todo))
 
 (use-package dayblock
+  :if (file-directory-p "~/Programming/Probe/dayblock")
   :load-path "~/Programming/Probe/dayblock"
   :bind ("C-c b" . dayblock))
 
@@ -830,7 +769,6 @@ Skip when there is a default and no input yet, so RET still takes it."
     "," #'mc/remove-current-cursor
     "(" #'mc/cycle-backward
     ")" #'mc/cycle-forward)
-  (add-hook 'multiple-cursors-mode-hook (lambda() (corfu-mode -1)))
   (global-set-key (kbd "C-c n") 'mc/mark-next-like-this)
   (global-set-key (kbd "C-c p") 'mc/mark-previous-like-this)
   (global-set-key (kbd "C-c N") 'mc/skip-to-next-like-this)
