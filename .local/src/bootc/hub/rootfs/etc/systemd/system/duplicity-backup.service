@@ -46,6 +46,9 @@ SystemCallFilter=~@privileged @resources
 # duplicity calls setuid/setgid to its own euid/egid at startup (a no-op
 # as root); they are not in @system-service, so re-allow them explicitly.
 SystemCallFilter=setuid setgid
+# gpg 2.4's keyboxd fchowns its keyring; ~@privileged removes @chown and
+# seccomp kills keyboxd (SIGSYS), so the key import fails.
+SystemCallFilter=@chown
 
 [Install]
 WantedBy=multi-user.target
