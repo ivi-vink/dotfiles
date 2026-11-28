@@ -1,4 +1,5 @@
-# Routes without tls.certResolver get the local-CA certificate below; the
+# Routes without a Let's Encrypt certificate (all of them under `make run`,
+# or before issuance) get the local-CA certificate below; the
 # Let's Encrypt resolver "le" is static configuration (traefik.yaml).
 tls:
   stores:

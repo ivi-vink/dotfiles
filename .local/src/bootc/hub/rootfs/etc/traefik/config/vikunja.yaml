@@ -10,6 +10,7 @@ http:
       entryPoints:
       - websecure
       service: vikunja-local
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
     # The "connect an AI assistant" page, served by pocket-id-controller@public
     # on Vikunja's origin so it can use the Vikunja login. Its longer rule
     # outranks the catch-all router above.
@@ -20,6 +21,7 @@ http:
       middlewares:
       - vikunja-pages-prefix
       service: pocket-id-controller-pages
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
 
   middlewares:
     # Every app host has its page at /setup/; the prefix picks this host's

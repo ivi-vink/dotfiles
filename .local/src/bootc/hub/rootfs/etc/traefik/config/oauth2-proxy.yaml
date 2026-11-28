@@ -32,6 +32,7 @@ http:
       entryPoints:
       - websecure
       service: oauth2-proxy-local
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
 
   services:
     oauth2-proxy-local:

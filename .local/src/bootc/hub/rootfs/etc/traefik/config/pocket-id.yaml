@@ -10,6 +10,7 @@ http:
       entryPoints:
       - websecure
       service: pocket-id-public
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
 
   services:
     pocket-id-public:

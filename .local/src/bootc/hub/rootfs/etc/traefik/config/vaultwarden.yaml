@@ -20,8 +20,7 @@ http:
       middlewares:
       - tailnet-only
       service: vaultwarden-local
-      tls:
-        certResolver: le
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
 
   middlewares:
     # Headscale's prefixes (etc/headscale/config.yaml). No ipStrategy: the

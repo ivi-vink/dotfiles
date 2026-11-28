@@ -13,6 +13,7 @@ http:
       middlewares:
       - forward-auth
       service: homepage-local
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
 
   services:
     homepage-local:

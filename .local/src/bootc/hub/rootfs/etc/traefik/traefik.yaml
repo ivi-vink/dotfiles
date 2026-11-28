@@ -19,18 +19,16 @@ entryPoints:
     address: :443
     http:
       tls: {}
-        # uncomment for httpChallenge
-        # certResolver: le
 
 
-# Let's Encrypt, used by routes that set tls.certResolver: le (vaultwarden.yaml).
-# Static configuration: the file provider ignores certificatesResolvers. The
+# Let's Encrypt, used by every route: each router's tls sets certResolver: le
+# unless HUB_DOMAIN is local.localhost (`make run`). That switch lives in the
+# routers because static configuration cannot read HUB_DOMAIN. Static configuration: the file provider ignores certificatesResolvers. The
 # HTTP-01 challenge is answered by Traefik's built-in acme-http router on the
 # web entry point, which outranks the HTTPS redirect above and matches only
 # /.well-known/acme-challenge/ - that is the challenge's whole public route.
-# The name must resolve publicly to this host for Let's Encrypt to reach it;
-# under `make run` (local.localhost) issuance fails and the default
-# certificate (config/tls.yaml) is served instead.
+# Each name must resolve publicly to this host for Let's Encrypt to reach it;
+# until a certificate is issued the default one (config/tls.yaml) is served.
 certificatesResolvers:
   le:
     acme:
