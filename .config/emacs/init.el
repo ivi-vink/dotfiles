@@ -1180,9 +1180,12 @@ Looks for .venv directory in project root and activates the Python interpreter."
   (add-to-list 'exec-path "~/.opencode/bin/")
   (setq agent-shell-opencode-default-model-id "opencode-go/deepseek-v4.1-flash")
   (setq agent-shell-preferred-agent-config '(auto . claude-code))
-  (setq agent-shell-pi-environment
-    (agent-shell-make-environment-variables
-      "PIONATIVE_AI_KEY" (auth-source-pass-get 'secret "ai.pionerds.nl"))))
+  ;; Only where the password store has the entry: skips the gpg decrypt.
+  (require 'auth-source-pass)
+  (when (file-exists-p (expand-file-name "ai.pionerds.nl.gpg" auth-source-pass-filename))
+    (setq agent-shell-pi-environment
+      (agent-shell-make-environment-variables
+        "PIONATIVE_AI_KEY" (auth-source-pass-get 'secret "ai.pionerds.nl")))))
 
 (defun my/remove-labels ()
   (dolist (topic (forge--list-topics
