@@ -1,8 +1,8 @@
 [default]
-  default_calendar = home
+  default_calendar = pionative
   print_new = event
 [calendars]
   [[calendars]]
     type = discover
-    path =  ~/calendars/*
+    path =  ~/Sync/my/calendars/*
     priority = 20

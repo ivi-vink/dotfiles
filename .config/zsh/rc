@@ -19,6 +19,8 @@ bindkey '^I' insert-and-complete-again
 
 # preselect first match
 setopt MENU_COMPLETE
+# never ask "do you wish to see all N possibilities?"
+LISTMAX=100000
 
 _comp_options+=(globdots)		# Include hidden files.
 # Use vim keys in tab complete menu:

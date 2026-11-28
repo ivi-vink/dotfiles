@@ -1,0 +1,9 @@
+# -*- mode: snippet -*-
+# name: sub
+# key: sub
+# condition: (texmathp)
+# type: command
+# --
+(delete-char -1)
+(yas-expand-snippet
+     (concat "_{${1:...}} ${0}"))

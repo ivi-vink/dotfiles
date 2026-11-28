@@ -1,0 +1,9 @@
+# -*- mode: snippet -*-
+# name: totde
+# key: td
+# condition: (texmathp)
+# type: command
+# --
+(delete-char -1)
+(yas-expand-snippet
+     (concat "^{${1:...}} ${0}"))

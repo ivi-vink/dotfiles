@@ -4,3 +4,5 @@
 .vimsession.vim
 tfplan
 plan
+
+**/.claude/settings.local.json

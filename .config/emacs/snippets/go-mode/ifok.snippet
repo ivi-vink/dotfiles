@@ -1,0 +1,13 @@
+# -*- mode: snippet -*-
+# name: ifok
+# key: ;ok
+# type: command
+# --
+(let* ((bol (save-excursion (back-to-indentation) (point)))
+        (stmt (string-trim (buffer-substring-no-properties bol (point)))))
+  (if (string-empty-p stmt)
+    (yas-expand-snippet
+      "${1:val}, ok := ${2:expr}\nif !ok {\nreturn errors.New(\"${3:message}\")\n}")
+    (yas-expand-snippet
+      (concat "${1:val}, ok := " stmt "\nif !ok {\nreturn errors.New(\"${3:message}\")\n}")
+      bol (point))))

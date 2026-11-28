@@ -1,0 +1,12 @@
+# -*- mode: snippet -*-
+# name: wraperr
+# key: ;r
+# type: command
+# --
+(let* ((bol (save-excursion (back-to-indentation) (point)))
+        (stmt (string-trim (buffer-substring-no-properties bol (point)))))
+  (if (string-empty-p stmt)
+    (yas-expand-snippet "if err != nil {\nreturn ${1:err}\n}")
+    (yas-expand-snippet
+      (concat "if " stmt "; err != nil {\nreturn ${1:err}\n}")
+      bol (point))))
