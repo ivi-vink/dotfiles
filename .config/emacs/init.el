@@ -365,6 +365,9 @@ Skip when there is a default and no input yet, so RET still takes it."
   (minibuffer-depth-indicate-mode t)
   (minibuffer-electric-default-mode t))
 
+(use-package doom-themes
+  :ensure t)
+
 ;; Emacs minibuffer configurations.
 (use-package emacs
   :ensure t
@@ -376,7 +379,7 @@ Skip when there is a default and no input yet, so RET still takes it."
   (column-number-mode)
   (repeat-mode)
   (global-display-line-numbers-mode)
-  (load-theme 'doom-gruvbox)
+  (load-theme 'doom-gruvbox t)
   (my/completions-preselect-mode)
   :custom
   (window-sides-vertical t)
@@ -1228,6 +1231,7 @@ Looks for .venv directory in project root and activates the Python interpreter."
       (propertize "${tags:10}" 'face 'org-tag))))
 
 (use-package yasnippet
+  :ensure t
   :config
   (setq yas-snippet-dirs
     '("~/.config/emacs/snippets"                 ;; personal snippets
@@ -1394,8 +1398,10 @@ Buffers are grouped by project, with the current project first."
       ;; ("b" "Project buffers" my/ghostel-project-list-buffers)
       ("b" "List buffers" my/ghostel-list-buffers)]]))
 
-(use-package citeproc)
-(use-package ox-hugo)
+(use-package citeproc
+  :ensure t)
+(use-package ox-hugo
+  :ensure t)
 
 (defun stefanv/org-plan-next ()
   "Create a new day plan entry following on the current or previous lines's active timestamp."
