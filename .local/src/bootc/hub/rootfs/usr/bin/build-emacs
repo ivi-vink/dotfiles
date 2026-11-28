@@ -1,0 +1,55 @@
+#!/bin/bash
+# Build a slim terminal-only Emacs from the GNU release tarball and install it.
+#
+#   build-emacs VERSION SHA256 [PREFIX]
+#
+# The image build runs this in a throwaway stage (see Containerfile). To try
+# a newer release on a running hub without rebuilding the image:
+#
+#   bootc usr-overlay      # transient writable /usr, gone on reboot
+#   build-emacs 31.2 <sha256 of emacs-31.2.tar.xz>
+#
+# PREFIX defaults to /usr; DESTDIR from the environment is honoured.
+# For a permanent upgrade bump EMACS_VERSION/EMACS_SHA256 in the Containerfile.
+set -euo pipefail
+
+if [ $# -lt 2 ]; then
+    sed -n '4,5p' "$0" >&2
+    exit 2
+fi
+version=$1 sha256=$2 prefix=${3:-/usr}
+tarball=emacs-$version.tar.xz
+
+dnf -y install --setopt=install_weak_deps=False \
+    gcc make xz gzip ncurses-devel gnutls-devel zlib-devel
+
+src=$(mktemp -d)
+trap 'rm -rf "$src"' EXIT
+curl -fsSL -o "$src/$tarball" "https://ftp.gnu.org/gnu/emacs/$tarball"
+echo "$sha256  $src/$tarball" | sha256sum -c
+tar -xJf "$src/$tarball" -C "$src"
+cd "$src/emacs-$version"
+
+# No X, no native compilation (libgccjit and hundreds of MB of .eln files)
+# and no optional libraries the hub lacks; the result links only glibc,
+# ncurses, gnutls and zlib, all already in the bootc base image.
+./configure --prefix="$prefix" --without-x --without-native-compilation \
+    --without-sound --without-mailutils --without-dbus --without-gsettings \
+    --without-gpm --without-lcms2 --without-xml2 --without-libsystemd \
+    --without-tree-sitter
+make -j"$(nproc)"
+make install-strip DESTDIR="${DESTDIR:-}"
+
+# Slim down: the .elc files are what Emacs loads, so drop the compressed
+# sources that have one (find-function then shows no source), plus man/info.
+share=${DESTDIR:-}$prefix/share
+find "$share/emacs/$version/lisp" -name '*.el.gz' | while read -r el; do
+    if [ -e "${el%.gz}c" ]; then rm "$el"; fi
+done
+# Only the manuals this tree installed: /usr/share/info/dir is shared.
+for manual in info/*; do
+    if [ "$manual" != info/dir ]; then rm -f "$share/info/${manual#info/}"*; fi
+done
+# A staged tree's dir would only index the manuals just removed.
+if [ -n "${DESTDIR:-}" ]; then rm -f "$share/info/dir"; fi
+rm -f "$share/man/man1/"{emacs,emacsclient,etags,ebrowse}.1*

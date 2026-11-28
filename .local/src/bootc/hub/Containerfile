@@ -37,6 +37,17 @@ FROM docker.io/tailscale/tailscale:v1.104.7 AS tailscale
 # hub's age key (hub-secrets.service).
 FROM ghcr.io/getsops/sops:v3.13.3 AS sops
 
+# Emacs >= 31 is not packaged for EL10 (AppStream has 29.4): build a slim
+# terminal-only one with rootfs/usr/bin/build-emacs, which the image also
+# ships for trying newer releases in a `bootc usr-overlay`. Built on the bootc
+# base itself so it links the same libraries. The checksum is of the tarball
+# whose .sig verified against https://ftp.gnu.org/gnu/gnu-keyring.gpg.
+FROM quay.io/almalinuxorg/almalinux-bootc:10 AS emacs
+ARG EMACS_VERSION=31.1
+ARG EMACS_SHA256=1da5790d9580c81932b5bf700633114468da7b3412d69faa767daebf974f4586
+COPY rootfs/usr/bin/build-emacs /usr/bin/
+RUN DESTDIR=/out build-emacs "$EMACS_VERSION" "$EMACS_SHA256"
+
 # The Pocket ID client controller (pocket-id-controller/), a Gleam program
 # exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
 # newer than the Erlang RPM installed below. Dependencies are pinned by
@@ -91,6 +102,9 @@ COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web
 COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/bin/
 COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/bin/sops
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
+COPY --from=emacs --chown=root:root /out/usr/ /usr/
+# Fail the build if Emacs cannot start or lacks TLS (package.el needs it).
+RUN emacs --batch --eval '(kill-emacs (if (gnutls-available-p) 0 1))'
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
 # the Radicale, Headscale and Vikunja configs and the systemd units under
