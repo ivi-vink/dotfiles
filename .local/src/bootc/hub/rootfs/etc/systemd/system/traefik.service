@@ -8,7 +8,7 @@ X-Restart-Triggers=/etc/hub.env
 [Service]
 # HUB_DOMAIN for the {{ env "HUB_DOMAIN" }} route rules in /etc/traefik/config.
 EnvironmentFile=/etc/hub.env
-ExecStart=/usr/local/bin/traefik --configFile=/etc/traefik/traefik.yaml
+ExecStart=/usr/bin/traefik --configFile=/etc/traefik/traefik.yaml
 Restart=on-failure
 RestartSec=5
 

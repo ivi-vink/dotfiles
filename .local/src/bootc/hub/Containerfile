@@ -55,8 +55,8 @@ FROM quay.io/almalinuxorg/almalinux-bootc:10
 # the wheel lists as hard requirements: duplicity imports every backend's
 # dependencies lazily and only needs fasteners (locks) plus boto3/botocore
 # for the S3 backend (RustFS backups). gnupg2 provides the gpg binary used
-# when PASSPHRASE is set; pip installs into /usr/local, which is baked
-# image content.
+# when PASSPHRASE is set. --prefix /usr: /usr/local becomes a link into
+# mutable /var below, so nothing baked may live there.
 # Scrub everything the transaction dropped into runtime/state directories:
 # the base image ships an almost empty /var, and /run is tmpfs at boot (bootc
 # lint: nonempty-run-tmp, var-tmpfiles). The radicale user is removed from
@@ -72,24 +72,24 @@ RUN curl -fsSL -o /tmp/erlang.rpm "$ERLANG_RPM" && \
     dnf -y install radicale3 podman-compose python3-pip gnupg2 /tmp/erlang.rpm \
         libpq mariadb-connector-c && \
     rm /tmp/erlang.rpm && \
-    python3 -m pip install --break-system-packages --no-cache-dir \
+    python3 -m pip install --break-system-packages --no-cache-dir --prefix /usr \
         --no-deps duplicity==3.2.1 && \
-    python3 -m pip install --break-system-packages --no-cache-dir \
+    python3 -m pip install --break-system-packages --no-cache-dir --prefix /usr \
         fasteners boto3 botocore && \
     dnf clean all && \
     rm -rf /var/cache /var/log /var/lib/dnf /var/lib/selinux \
            /var/lib/radicale /run/radicale /root/.cache && \
     sed -i '/^radicale:/d' /etc/passwd /etc/shadow /etc/group /etc/gshadow
 
-COPY --from=traefik --chown=root:root /usr/local/bin/traefik /usr/local/bin/traefik
-COPY --from=headscale --chown=root:root /ko-app/headscale /usr/local/bin/headscale
-COPY --from=pocket-id --chown=root:root /app/pocket-id /usr/local/bin/pocket-id
-COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/local/bin/vikunja
-COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/local/bin/oauth2-proxy
-COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/local/bin/vaultwarden
+COPY --from=traefik --chown=root:root /usr/local/bin/traefik /usr/bin/traefik
+COPY --from=headscale --chown=root:root /ko-app/headscale /usr/bin/headscale
+COPY --from=pocket-id --chown=root:root /app/pocket-id /usr/bin/pocket-id
+COPY --from=vikunja --chown=root:root /app/vikunja/vikunja /usr/bin/vikunja
+COPY --from=oauth2-proxy --chown=root:root /bin/oauth2-proxy /usr/bin/oauth2-proxy
+COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/bin/vaultwarden
 COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web-vault/
-COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
-COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/local/bin/sops
+COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/bin/
+COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/bin/sops
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
@@ -118,6 +118,11 @@ RUN systemctl enable hub-secrets rshared-root radicale traefik headscale vikunja
     pocket-id@public pocket-id-controller@public oauth2-proxy \
     tailscaled hub-tailnet-join \
     podman.socket duplicity-backup.timer
+
+# This is a final image, so take the OSTree convention of a machine-local,
+# writable /usr/local (/var/usrlocal is created by the base image's tmpfiles):
+# https://bootc.dev/bootc/bootc-filesystem.7.html#usrlocal
+RUN rm -rf /usr/local && ln -s ../var/usrlocal /usr/local
 
 # https://bootc-dev.github.io/bootc/bootc-images.html#standard-metadata-for-bootc-compatible-images
 LABEL containers.bootc 1

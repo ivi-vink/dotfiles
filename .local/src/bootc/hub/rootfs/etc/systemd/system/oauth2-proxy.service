@@ -18,7 +18,7 @@ ExecStartPre=/bin/sh -c 'test "$(wc -c < %S/oauth2-proxy/cookie-secret 2>/dev/nu
 # %d is the credentials directory; client "oauth2-proxy" is registered by
 # pocket-id-controller@public (etc/pocket-id-controller/public/oauth2-proxy.json).
 EnvironmentFile=/etc/hub.env
-ExecStart=/usr/local/bin/oauth2-proxy --config=/etc/oauth2-proxy/oauth2-proxy.cfg \
+ExecStart=/usr/bin/oauth2-proxy --config=/etc/oauth2-proxy/oauth2-proxy.cfg \
     --oidc-issuer-url=https://id.${HUB_DOMAIN} \
     --client-secret-file=%d/client-secret \
     --cookie-secret-file=%S/oauth2-proxy/cookie-secret

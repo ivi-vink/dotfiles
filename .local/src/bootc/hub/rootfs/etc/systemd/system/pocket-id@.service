@@ -31,7 +31,7 @@ ExecStartPre=/bin/sh -c 'test -s /var/lib/pocket-id/%i/static-api-key || \
     { umask 077; head -c 32 /dev/urandom | base64 -w 0 > /var/lib/pocket-id/%i/static-api-key; }'
 
 # systemd expands ${HUB_DOMAIN} on command lines only, not in Environment=.
-ExecStart=/usr/bin/env APP_URL=https://id.${HUB_DOMAIN} /usr/local/bin/pocket-id
+ExecStart=/usr/bin/env APP_URL=https://id.${HUB_DOMAIN} /usr/bin/pocket-id
 Restart=on-failure
 RestartSec=5
 

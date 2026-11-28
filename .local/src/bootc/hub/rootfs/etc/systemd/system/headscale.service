@@ -14,7 +14,7 @@ EnvironmentFile=/etc/hub.env
 ExecStartPre=/bin/sh -c 'test -e /var/lib/headscale/extra-records.json || \
     echo [] > /var/lib/headscale/extra-records.json'
 ExecStart=/usr/bin/env HEADSCALE_SERVER_URL=https://headscale.${HUB_DOMAIN} \
-    HEADSCALE_OIDC_ISSUER=https://id.${HUB_DOMAIN} /usr/local/bin/headscale serve
+    HEADSCALE_OIDC_ISSUER=https://id.${HUB_DOMAIN} /usr/bin/headscale serve
 # The Pocket ID client secret (oidc.client_secret_path in config.yaml).
 LoadCredential=client-secret:/var/lib/pocket-id-controller/public/headscale.secret
 ExecReload=/bin/kill -HUP $MAINPID

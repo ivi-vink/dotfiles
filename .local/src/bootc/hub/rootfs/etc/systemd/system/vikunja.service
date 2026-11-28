@@ -12,7 +12,7 @@ X-Restart-Triggers=/etc/vikunja/config.yml /etc/hub.env
 EnvironmentFile=/etc/hub.env
 ExecStart=/usr/bin/env VIKUNJA_SERVICE_PUBLICURL=https://vikunja.${HUB_DOMAIN} \
     VIKUNJA_AUTH_OPENID_PROVIDERS_POCKETID_AUTHURL=https://id.${HUB_DOMAIN} \
-    /usr/local/bin/vikunja web --config /etc/vikunja/config.yml
+    /usr/bin/vikunja web --config /etc/vikunja/config.yml
 # The Pocket ID client secret (auth.openid.providers.pocketid in config.yml).
 LoadCredential=client-secret:/var/lib/pocket-id-controller/public/vikunja.secret
 Restart=on-failure

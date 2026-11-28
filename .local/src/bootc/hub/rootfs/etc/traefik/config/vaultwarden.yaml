@@ -6,7 +6,7 @@
 # Pocket ID login.
 #
 # Tailnet only: tailnet clients resolve the name to the hub's tailnet address
-# through MagicDNS (usr/local/bin/hub-tailnet-join) and reach Traefik over
+# through MagicDNS (usr/bin/hub-tailnet-join) and reach Traefik over
 # tailscale0 with a Headscale address; every other source gets 403.
 # The public DNS record exists only for Let's Encrypt: the HTTP-01 challenge
 # is answered on port 80 by Traefik's built-in acme-http router (resolver

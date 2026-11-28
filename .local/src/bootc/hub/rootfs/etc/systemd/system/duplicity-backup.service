@@ -11,7 +11,7 @@ EnvironmentFile=-/etc/duplicity/backup.env
 # temporary GnuPG home out of /root: /var/cache/duplicity is the one path
 # this unit may write to (see ReadWritePaths).
 Environment=HOME=/var/cache/duplicity
-ExecStart=/usr/local/bin/duplicity-backup
+ExecStart=/usr/bin/duplicity-backup
 
 Nice=10
 IOSchedulingClass=idle
