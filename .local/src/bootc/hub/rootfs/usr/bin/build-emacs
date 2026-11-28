@@ -21,7 +21,7 @@ version=$1 sha256=$2 prefix=${3:-/usr}
 tarball=emacs-$version.tar.xz
 
 dnf -y install --setopt=install_weak_deps=False \
-    gcc make xz gzip ncurses-devel gnutls-devel zlib-devel
+    gcc make xz gzip ncurses-devel gnutls-devel zlib-devel sqlite-devel
 
 src=$(mktemp -d)
 trap 'rm -rf "$src"' EXIT
@@ -32,7 +32,8 @@ cd "$src/emacs-$version"
 
 # No X, no native compilation (libgccjit and hundreds of MB of .eln files)
 # and no optional libraries the hub lacks; the result links only glibc,
-# ncurses, gnutls and zlib, all already in the bootc base image.
+# ncurses, gnutls, zlib and sqlite (forge/emacsql), all already in the
+# bootc base image.
 ./configure --prefix="$prefix" --without-x --without-native-compilation \
     --without-sound --without-mailutils --without-dbus --without-gsettings \
     --without-gpm --without-lcms2 --without-xml2 --without-libsystemd \

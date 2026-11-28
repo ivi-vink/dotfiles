@@ -103,8 +103,9 @@ COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/
 COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/bin/sops
 COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
 COPY --from=emacs --chown=root:root /out/usr/ /usr/
-# Fail the build if Emacs cannot start or lacks TLS (package.el needs it).
-RUN emacs --batch --eval '(kill-emacs (if (gnutls-available-p) 0 1))'
+# Fail the build if Emacs cannot start or lacks TLS (package.el) or SQLite
+# (forge/emacsql).
+RUN emacs --batch --eval '(kill-emacs (if (and (gnutls-available-p) (sqlite-available-p)) 0 1))'
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
 # the Radicale, Headscale and Vikunja configs and the systemd units under
