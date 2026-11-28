@@ -27,10 +27,11 @@ depend on a primitive, give it a doc under `enablers/`.
   `/var/lib/homepage` on boot (`rootfs/etc/systemd/system/homepage.service`).
 - **Backups**: duplicity sends `/var/lib/radicale`, `/var/lib/vikunja` and
   `/var/lib/vaultwarden` to
-  S3 daily. Pocket ID and controller state are not backed up. A lost secret
+  Exoscale SOS daily, encrypted to the YubiKey's gpg subkey (baked by
+  `make backup-key`). Pocket ID and controller state are not backed up. A lost secret
   file is regenerated, as [secret](./primitives/secret.md) describes; a lost
   Pocket ID instance loses its users and passkeys
-  (`rootfs/etc/duplicity/backup.env`).
+  (`secretfs/etc/duplicity/backup.env`; compose backs up to RustFS instead).
 - **Image build**: `make build` builds the image. `secretfs/` goes in
   sops-encrypted; `hub-secrets.service` decrypts it at boot with the age key
   at `/etc/hub/age.key`, which `make install-age-key` puts on the host

@@ -3,6 +3,7 @@
 #   make age-key         generate the hub's age key and rekey secretfs/ to it
 #   make rekey           re-encrypt secretfs/ to the recipients in .sops.yaml
 #   make install-age-key put the hub's age key on VM_HOST
+#   make backup-key      export the backup encryption key into rootfs/
 #   make build           build the bootable container image
 #   make qcow2           build output/hub.qcow2 from the image
 #   make virt-install    boot the qcow2 in a local libvirt VM
@@ -106,9 +107,15 @@ SECRET_DIR ?= secretfs
 AGE_KEY     ?= ca/hub-age.key
 HUB_AGE_KEY ?= /etc/hub/age.key
 
+# The [E] subkey duplicity encrypts the hub's backups to (ENCRYPT_KEY in
+# secretfs/etc/duplicity/backup.env), the one secretfs/ is encrypted to in
+# .sops.yaml; the trailing ! exports that subkey only. Restores need the YubiKey.
+BACKUP_KEY      ?= 2DC703F3C6A10B29FA5FF66A086EBC0D7040B10B!
+BACKUP_KEY_FILE ?= rootfs/etc/duplicity/backup-key.asc
+
 .PHONY: build qcow2 run up down virt-install portforward trust-cert firewall \
 	install-remote install-exo template deploy passwd yubikey-clear \
-	age-key rekey install-age-key clean
+	age-key rekey install-age-key backup-key clean
 
 # Generated once; its public key fills the age: line of the secretfs/ rule
 # in .sops.yaml, and secretfs/ is re-encrypted to it.
@@ -132,6 +139,13 @@ install_age_key = sops --decrypt $(AGE_KEY) | $(SSH) $(1) \
 
 install-age-key: $(AGE_KEY)
 	$(call install_age_key,$(SSH_DEST))
+
+# Public, so committed and baked; duplicity-backup imports it on every run.
+# Re-run after extending the subkey's expiry.
+backup-key:
+	GNUPGHOME='$(GNUPGHOME)' $(GPG) --armor --export-options export-minimal \
+		--export '$(BACKUP_KEY)' > $(BACKUP_KEY_FILE)
+	test -s $(BACKUP_KEY_FILE)
 
 # make run mounts it as the container's HUB_AGE_KEY.
 $(OUTPUT_DIR)/age.key: $(AGE_KEY)

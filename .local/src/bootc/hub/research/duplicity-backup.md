@@ -308,7 +308,11 @@ does not justify.
 `.asc` from the local keyring and commit the result. The `install-backup-key`
 sketch is below because you asked for one.
 
-## Proposed changes (not applied)
+## Proposed changes
+
+Applied with the baked key, the compose drop-in and a CHANGEME template in
+`secretfs/`. Only the `2DC703F3…7040B10B!` subkey (the `.sops.yaml` one) is
+used; `B90E42F7…` is deprecated. The `install-backup-key` sketch was not applied.
 
 ### `rootfs/usr/bin/duplicity-backup`
 

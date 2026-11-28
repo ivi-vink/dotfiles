@@ -11,19 +11,25 @@ set -eu
 
 # --- Configuration ----------------------------------------------------------
 # Values here are only fallbacks; /etc/duplicity/backup.env overrides them.
-S3_HOST=${S3_HOST:-rustfs}
-S3_PORT=${S3_PORT:-9000}
+# The scheme decides TLS: botocore ignores use_ssl when given an endpoint URL.
+S3_ENDPOINT=${S3_ENDPOINT:-http://rustfs:9000}
+S3_REGION=${S3_REGION:-us-east-1}
 S3_BUCKET=${S3_BUCKET:-backups}
 S3_PREFIX=${S3_PREFIX:-hub}
 S3_ACCESS_KEY=${S3_ACCESS_KEY:-rustfsadmin}
 S3_SECRET_KEY=${S3_SECRET_KEY:-rustfsadmin}
 PASSPHRASE=${PASSPHRASE:-}
+# Space-separated gpg key ids to encrypt to; wins over PASSPHRASE. Suffix a
+# subkey fingerprint with ! to pin that subkey. Public keys come from
+# ENCRYPT_KEY_FILE.
+ENCRYPT_KEY=${ENCRYPT_KEY:-}
+ENCRYPT_KEY_FILE=${ENCRYPT_KEY_FILE:-/etc/duplicity/backup-key.asc}
 SOURCES=${SOURCES:-/var/lib/radicale /var/lib/traefik /var/lib/homepage /etc/traefik}
 FULL_AFTER=${FULL_AFTER:-7D}
 KEEP_FOR=${KEEP_FOR:-90D}
 ARCHIVE_DIR=${ARCHIVE_DIR:-/var/cache/duplicity}
 
-export S3_ENDPOINT="http://${S3_HOST}:${S3_PORT}"
+export S3_ENDPOINT S3_REGION
 
 # boto3 reads these from the environment (duplicity's s3 backend too).
 export AWS_ACCESS_KEY_ID=${S3_ACCESS_KEY}
@@ -35,7 +41,16 @@ export AWS_SECRET_ACCESS_KEY=${S3_SECRET_KEY}
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
 export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 
-if [ -n "${PASSPHRASE}" ]; then
+if [ -n "${ENCRYPT_KEY}" ]; then
+    # Into ~/.gnupg under the unit's HOME: duplicity's gpg self-test needs a
+    # writable GNUPGHOME. Re-imported every run, so a wiped cache recovers;
+    # no ownertrust needed, duplicity passes --always-trust.
+    gpg --batch --quiet --import "${ENCRYPT_KEY_FILE}"
+    encryption=
+    for k in ${ENCRYPT_KEY}; do
+        encryption="${encryption} --encrypt-key ${k}"
+    done
+elif [ -n "${PASSPHRASE}" ]; then
     export PASSPHRASE
     encryption=
 else
@@ -56,7 +71,7 @@ s3 = boto3.client(
     endpoint_url=os.environ["S3_ENDPOINT"],
     aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
     aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    region_name="us-east-1",
+    region_name=os.environ["S3_REGION"],
 )
 try:
     s3.head_bucket(Bucket=bucket)
@@ -108,7 +123,7 @@ for src in ${SOURCES}; do
         --archive-dir "${ARCHIVE_DIR}" \
         --num-retries 3 \
         --s3-endpoint-url "${S3_ENDPOINT}" \
-        --s3-unencrypted-connection \
+        --s3-region-name "${S3_REGION}" \
         ${encryption} \
         "$src" \
         "$target"
@@ -119,6 +134,6 @@ for src in ${SOURCES}; do
     duplicity remove-older-than "${KEEP_FOR}" --force \
         --archive-dir "${ARCHIVE_DIR}" \
         --s3-endpoint-url "${S3_ENDPOINT}" \
-        --s3-unencrypted-connection \
+        --s3-region-name "${S3_REGION}" \
         "$target"
 done

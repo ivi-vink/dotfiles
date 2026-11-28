@@ -20,7 +20,6 @@
 # named after the source path with / replaced by _):
 #   duplicity restore --no-encryption \
 #       --s3-endpoint-url http://rustfs:9000 \
-#       --s3-unencrypted-connection \
 #       s3://backups/hub/_var_lib_radicale /restore
 
 services:
@@ -51,9 +50,10 @@ services:
       - ${CONTAINERS_STORAGE:-/var/lib/containers/storage}:/var/lib/containers/storage
       # The hub's age key; hub-secrets.service decrypts secretfs/ with it.
       - ./output/age.key:/etc/hub/age.key:ro
-      # Optional: override the duplicity configuration baked into the
-      # image (rootfs/etc/duplicity/backup.env), e.g. for real keys.
-      # - ./duplicity-backup.env:/etc/duplicity/backup.env:ro
+      # Back up to the rustfs service below, not the production SOS
+      # config hub-secrets decrypts into /etc/duplicity/backup.env.
+      - ./rootfs/etc/duplicity/backup.env:/etc/duplicity/rustfs.env:ro
+      - ./compose/duplicity-rustfs.conf:/etc/systemd/system/duplicity-backup.service.d/rustfs.conf:ro
     restart: unless-stopped
 
   rustfs:
