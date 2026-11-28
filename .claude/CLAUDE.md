@@ -5,3 +5,13 @@ End commit messages with this trailer instead of the default one. Replace `<mode
 ```
 Assisted-By: <model> (ACP, agent-shell, emacs) <<email>>
 ```
+
+# Worktrees
+
+Put worktrees in `.local/<name>` at the repo root, not `.claude/worktrees/`. This applies in background jobs too, whenever you need an isolated checkout:
+
+```sh
+git worktree add -b <branch> .local/<name> <base>   # base: usually origin/master
+```
+
+Then switch into it with the EnterWorktree tool's `path` argument (not `name`). Check that `.local/` is in `.git/info/exclude` and add it if missing.
