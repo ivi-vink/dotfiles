@@ -2,24 +2,46 @@
 # Build a slim terminal-only Emacs from the GNU release tarball and install it.
 #
 #   build-emacs VERSION SHA256 [PREFIX]
+#   build-emacs --uninstall [PREFIX]
 #
-# The image build runs this in a throwaway stage (see Containerfile). To try
-# a newer release on a running hub without rebuilding the image:
+# The image ships no Emacs (EL10 only packages 29.4); install one on demand
+# into PREFIX, by default /usr/local, which on the hub is the machine-local
+# /var/usrlocal and so survives reboots and image updates. The build tools
+# need a writable /usr, so open a transient overlay first; they are gone
+# again after the next reboot, the installed Emacs is not:
 #
-#   bootc usr-overlay      # transient writable /usr, gone on reboot
-#   build-emacs 31.2 <sha256 of emacs-31.2.tar.xz>
+#   bootc usr-overlay
+#   build-emacs 31.1 1da5790d9580c81932b5bf700633114468da7b3412d69faa767daebf974f4586
 #
-# PREFIX defaults to /usr; DESTDIR from the environment is honoured.
-# For a permanent upgrade bump EMACS_VERSION/EMACS_SHA256 in the Containerfile.
+# That checksum is of the tarball whose .sig verified against
+# https://ftp.gnu.org/gnu/gnu-keyring.gpg; check a newer release's the same way.
 set -euo pipefail
 
+if [ "${1:-}" = --uninstall ]; then
+    prefix=${2:-/usr/local}
+    # Everything `make install` puts in PREFIX, for every version; this
+    # includes share/emacs/site-lisp.
+    rm -rf -- "$prefix"/bin/{ebrowse,emacs,emacs-[0-9]*,emacsclient,etags} \
+        "$prefix/include/emacs-module.h" "$prefix/lib/systemd/user/emacs.service" \
+        "$prefix/libexec/emacs" "$prefix/share/emacs" \
+        "$prefix"/share/applications/emacs{,-mail,client,client-mail}.desktop \
+        "$prefix/share/metainfo/emacs.metainfo.xml" \
+        "$prefix"/share/icons/hicolor/*/apps/emacs.* \
+        "$prefix"/share/icons/hicolor/scalable/mimetypes/emacs-document*.svg
+    echo "build-emacs: removed Emacs from $prefix"
+    exit 0
+fi
 if [ $# -lt 2 ]; then
     sed -n '4,5p' "$0" >&2
     exit 2
 fi
-version=$1 sha256=$2 prefix=${3:-/usr}
+version=$1 sha256=$2 prefix=${3:-/usr/local}
 tarball=emacs-$version.tar.xz
 
+if [ ! -w /usr ]; then
+    echo "build-emacs: /usr is read-only; run 'bootc usr-overlay' first" >&2
+    exit 1
+fi
 dnf -y install --setopt=install_weak_deps=False \
     gcc make xz gzip ncurses-devel gnutls-devel zlib-devel sqlite-devel
 
@@ -39,18 +61,24 @@ cd "$src/emacs-$version"
     --without-gpm --without-lcms2 --without-xml2 --without-libsystemd \
     --without-tree-sitter
 make -j"$(nproc)"
-make install-strip DESTDIR="${DESTDIR:-}"
+share=$prefix/share
+had_info_dir=$([ -e "$share/info/dir" ] && echo yes || true)
+make install-strip
 
 # Slim down: the .elc files are what Emacs loads, so drop the compressed
 # sources that have one (find-function then shows no source), plus man/info.
-share=${DESTDIR:-}$prefix/share
 find "$share/emacs/$version/lisp" -name '*.el.gz' | while read -r el; do
     if [ -e "${el%.gz}c" ]; then rm "$el"; fi
 done
-# Only the manuals this tree installed: /usr/share/info/dir is shared.
+# Only the manuals this tree installed: the info dir may be shared.
 for manual in info/*; do
     if [ "$manual" != info/dir ]; then rm -f "$share/info/${manual#info/}"*; fi
 done
-# A staged tree's dir would only index the manuals just removed.
-if [ -n "${DESTDIR:-}" ]; then rm -f "$share/info/dir"; fi
+# A dir this install created would only index the manuals just removed.
+if [ -z "$had_info_dir" ]; then rm -f "$share/info/dir"; fi
 rm -f "$share/man/man1/"{emacs,emacsclient,etags,ebrowse}.1*
+
+# package.el needs TLS and forge/emacsql SQLite.
+"$prefix/bin/emacs" --batch \
+    --eval '(kill-emacs (if (and (gnutls-available-p) (sqlite-available-p)) 0 1))'
+echo "build-emacs: installed Emacs $version in $prefix"
