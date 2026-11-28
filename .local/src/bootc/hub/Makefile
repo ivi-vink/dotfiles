@@ -71,6 +71,8 @@ TEMPLATE   ?= $(IMAGE_NAME)
 INSTANCE_TYPE ?= standard.small
 # Created on first deploy with ssh, http and https open to the world.
 SECURITY_GROUP ?= $(IMAGE_NAME)
+# An existing Exoscale SSH key; without one exo registers a throwaway key per instance.
+SSH_KEY ?= yubikey
 
 # --- Traefik ----------------------------------------------------------------
 # A local CA signs the wildcard certificate Traefik serves by default. The
@@ -338,7 +340,7 @@ deploy: template $(AGE_KEY)
 		done; }
 	ip=$$($(EXO) compute instance create '$(VM_NAME)' \
 		--template '$(TEMPLATE)' --template-visibility private \
-		--instance-type $(INSTANCE_TYPE) --security-group '$(SECURITY_GROUP)' \
+		--instance-type $(INSTANCE_TYPE) --security-group '$(SECURITY_GROUP)' --ssh-key '$(SSH_KEY)' \
 		--zone $(SOS_ZONE) -O text --output-template '{{.IPAddress}}') && \
 	echo "$(VM_NAME) is at $$ip, waiting for ssh" && \
 	tries=60 && until $(SSH) -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new root@$$ip true 2>/dev/null; do \
