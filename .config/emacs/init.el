@@ -1086,8 +1086,10 @@ Looks for .venv directory in project root and activates the Python interpreter."
   :after agent-shell)
 
 (use-package rex-agent
-  :autoload rex-agent-p
-  :commands (rex-agent-menu rex-agent-new))
+  :autoload (rex-agent-p rex-agent-report-pwd)
+  :commands (rex-agent-menu rex-agent-new)
+  ;; Rex's pane pwd follows the buffer, for splits opened from Emacs.
+  :hook (post-command . rex-agent-report-pwd))
 
 (defun my/agent-menu ()
   "Agent menu: Rex panes in a Rex terminal frame, agent-shell elsewhere."

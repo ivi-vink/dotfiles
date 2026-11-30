@@ -35,6 +35,13 @@ local function split_in_dir(ctx, command)
   end
   local p = method("process")
   local dir = (p.foreground and p.foreground.cwd) or (p.child and p.child.cwd)
+  -- Prefer the directory the foreground program reported with OSC 7 (Emacs
+  -- reports its buffer's default-directory); skip stale reports from exited ones.
+  local pwd = method("pwd")
+  if pwd.pwd and pwd.owner and p.foreground and pwd.owner.pid == p.foreground.pid then
+    local path = pwd.pwd:match("^file://[^/]*(/.*)$")
+    if path then dir = path:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end) end
+  end
   assert(dir, "the focused pane has no working directory")
   local s = method("size")
   local wide = s.columns * s.cell_width_px >= s.rows * s.cell_height_px

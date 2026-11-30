@@ -34,6 +34,20 @@
         (error "rex %s: %s" (car args) (string-trim (buffer-string))))
       (buffer-string))))
 
+;;;###autoload
+(defun rex-agent-report-pwd ()
+  "Report the selected buffer's `default-directory' to Rex with OSC 7.
+For `post-command-hook'; sends only when the directory changed."
+  (when-let* (((rex-agent-p))
+              ((not (file-remote-p default-directory)))
+              (dir (expand-file-name default-directory))
+              ((not (equal dir (frame-parameter nil 'rex-agent--pwd)))))
+    (set-frame-parameter nil 'rex-agent--pwd dir)
+    (require 'url-util)
+    (send-string-to-terminal
+     (format "\e]7;file://%s%s\e\\" (system-name)
+             (url-hexify-string dir url-path-allowed-chars)))))
+
 (defconst rex-agent--list-lua "
 local names = {%s}
 local out = {}
