@@ -17,7 +17,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "t=$(ps -o tty= -p $PPID | tr -d \" \"); [ -n \"$t\" ] || exit 0; jq -r \".new_cwd | split(\\\"/\\\") | map(@uri) | join(\\\"/\\\")\" | { read -r d; printf \"\\033]7;file://%s%s\\033\\\\\" \"$(hostname)\" \"$d\" > \"/dev/$t\"; } 2>/dev/null || true",
+            "command": "t=$(ps -o tty= -p $PPID | tr -d \" \"); [ -n \"$t\" ] || exit 0; jq -r \"(.new_cwd // .cwd) | split(\\\"/\\\") | map(@uri) | join(\\\"/\\\")\" | { read -r d; printf \"\\033]7;file://%s%s\\033\\\\\" \"$(hostname)\" \"$d\" > \"/dev/$t\"; } 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "EnterWorktree|ExitWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "t=$(ps -o tty= -p $PPID | tr -d \" \"); [ -n \"$t\" ] || exit 0; jq -r \"(.new_cwd // .cwd) | split(\\\"/\\\") | map(@uri) | join(\\\"/\\\")\" | { read -r d; printf \"\\033]7;file://%s%s\\033\\\\\" \"$(hostname)\" \"$d\" > \"/dev/$t\"; } 2>/dev/null || true",
             "timeout": 5
           }
         ]
