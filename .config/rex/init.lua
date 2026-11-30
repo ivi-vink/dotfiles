@@ -12,6 +12,7 @@ rex.bind("ctrl+6", "client.tab.goto", { index = 6 })
 rex.bind("ctrl+7", "client.tab.goto", { index = 7 })
 rex.bind("ctrl+8", "client.tab.goto", { index = 8 })
 rex.bind("cmd+r", "client.config.reload")
+rex.bind("cmd+q", "pane.close")
 rex.bind("cmd+o", "pane.close_others")
 rex.bind("cmd+p", "pane.go_to")
 
