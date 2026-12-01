@@ -1,0 +1,92 @@
+#!/bin/bash
+# Usage:
+# timechimp ~/Pionative 'Mike Vink' 9
+# head -n 50 ~/timechimp/202409/monthly
+#
+# ################################################################################
+# on clients/333travel/agent-portal at 202409
+# ################################################################################
+# commit 3ab5d8446a3d98c66ba3b9d00a74bd47bb3ca5bf
+# Author: Mike Vink <ivi@vinkies.net>
+# Date:   Mon Sep 2 15:59:30 2024 +0200
+#
+#     dockerhub credentials
+#
+# ...
+# ################################################################################
+# on clients/333travel/api at 202409
+# ################################################################################
+# commit 1b8f8b3337c98e18e133f999e3a9dae9b70b8395
+# Author: Mike Vink <ivi@vinkies.net>
+# Date:   Mon Sep 2 11:59:51 2024 +0200
+#
+#     use secret names instead of TODO
+#
+# ...
+
+git_parent="$1"
+git_username="$2"
+month_number="$3"
+
+# We are not called by parallel, so execute parallel
+parallel_arg="$4"
+[ -n "$parallel_arg" ] ||
+{
+    [ $(( 10#${month_number:?} < 10 )) -eq "1" ] && {
+      case "$month_number" in
+        [1-9])
+          month_number="0$month_number"
+          set -- "$git_parent" "$git_username" "$month_number"
+          ;;
+      esac
+      echo "month_number=$month_number"
+    }
+    fd \
+      --hidden \
+      --type d \
+      -- "^\.git$" "${git_parent:?}" |
+      parallel --quote \
+        -- "$0" "$@" '{//}'
+
+  (
+    fd \
+      --type f \
+      -- "^month$" "$HOME/timechimp/$(date "+%Y${month_number}")" |
+      parallel --quote \
+        -- bash -c '
+[ -s "{}" ] && {
+  repo="{//}"
+  repo="${repo#"$HOME/timechimp/$(date +%Y%m)/"}"
+  echo
+  echo "################################################################################"
+  echo "on $repo at $(date +%Y%m)"
+  echo "################################################################################"
+  cat {}
+}
+'
+  ) >"$HOME/timechimp/$(date "+%Y${month_number}")/monthly"
+  exit 0
+}
+
+
+# This part is called by parallel only
+cd "${parallel_arg:?}" || {
+  echo "Couldn't enter git repository"
+  exit 1
+}
+
+timechimp_dir="$HOME/timechimp/$(date "+%Y${month_number}")/${PWD#"${git_parent}"}"
+mkdir -p "$timechimp_dir"
+
+git \
+  log \
+  --author="${git_username:?}" \
+  >"${timechimp_dir}/all"
+
+next_month="$(( (10#${month_number} + 1) % 12 ))"
+git \
+  log \
+  --since="$(date "+%Y-${month_number}-01")" \
+  --before="$(date "+%Y-$next_month-01")" \
+  --author="${git_username:?}" \
+  >"${timechimp_dir}/month"
