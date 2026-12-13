@@ -1,0 +1,55 @@
+[Unit]
+Description=The site, blog.$HUB_DOMAIN
+Documentation=file:///var/lib/site/current
+# Serves the release that hub-ctrl-man's site controller built from the site
+# repo: static files from dist/ plus Lustre server components
+# (design/primitives/site.md). It runs code pulled from git, so it gets its
+# own user, no credentials and nothing of the manager's but the releases.
+# Before the first build there is no release; site-restart.path starts this
+# unit once one is published.
+ConditionPathExists=/var/lib/site/current
+
+[Service]
+ExecStart=/var/lib/site/current/server/entrypoint.sh run
+Environment=DIST_DIRECTORY=/var/lib/site/current/dist
+# Traefik routes blog.$HUB_DOMAIN here (etc/traefik/config/site.yaml).
+Environment=PORT=1413
+Restart=on-failure
+RestartSec=5
+
+User=site
+Group=site
+UMask=0077
+# The site writes nothing and needs no outbound connections: it only answers
+# Traefik on loopback.
+CapabilityBoundingSet=
+IPAddressAllow=localhost
+IPAddressDeny=any
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateUsers=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# See vikunja.service: unknown syscalls fail instead of killing the VM.
+SystemCallErrorNumber=ENOSYS
+
+[Install]
+WantedBy=multi-user.target

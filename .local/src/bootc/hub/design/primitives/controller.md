@@ -15,10 +15,7 @@ The Pocket ID controller makes an [instance](./instance.md) match its
 
 The package is a library that `hub-ctrl-man` imports through `new`
 ([manager](./manager.md#the-controller-contract)). Its loop and readiness are
-in the manager.
-
-**Not built.** The image still builds the package as its own program for
-`pocket-id-controller@<instance>.service`, which no longer has a `main`.
+in the manager, and it runs in the manager's unit.
 
 ## Inputs
 
@@ -27,10 +24,10 @@ in the manager.
 | `POCKET_ID_URL`         | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 | `HUB_DOMAIN`            | `rootfs/etc/hub.env`, put into the client files             |
 | `HUB_PRIVATE_DOMAIN`    | `rootfs/etc/hub.env`, put into the client files             |
-| `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
+| `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/public`                |
 | `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`            |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |
-| `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/<instance>`      |
+| `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/public`          |
 | `PAGES_PORT`            | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 
 A missing input makes `new` return an error that names it, and the manager

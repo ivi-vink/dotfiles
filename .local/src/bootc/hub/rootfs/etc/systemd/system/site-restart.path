@@ -1,0 +1,12 @@
+[Unit]
+Description=Restart the site when a new release is published
+# The site controller renames a new /var/lib/site/revision into place after
+# it switches current to a new release (design/primitives/site.md). So
+# hub-ctrl-man never needs the right to restart a unit.
+
+[Path]
+PathChanged=/var/lib/site/revision
+Unit=site-restart.service
+
+[Install]
+WantedBy=multi-user.target

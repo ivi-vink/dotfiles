@@ -1,8 +1,8 @@
 [Unit]
 Description=Vaultwarden password manager
 Documentation=https://github.com/dani-garcia/vaultwarden/wiki
-After=network-online.target pocket-id-controller@public.service
-Wants=network-online.target pocket-id-controller@public.service
+After=network-online.target hub-ctrl-man.service
+Wants=network-online.target hub-ctrl-man.service
 # Restart when the config baked into the image is replaced on disk.
 X-Restart-Triggers=/etc/vaultwarden/vaultwarden.env /etc/hub.env
 

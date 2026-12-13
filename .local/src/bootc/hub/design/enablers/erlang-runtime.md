@@ -13,30 +13,27 @@ hub, so the image also carries the Gleam toolchain at runtime.
 
 ## Build
 
-A build stage, `FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine`, runs
-`gleam test` and then `gleam export erlang-shipment`. The output is BEAM
-files plus `entrypoint.sh`. The image copies it to
-`/usr/lib/pocket-id-controller/`. `manifest.toml` pins the Hex dependencies.
-`.containerignore` keeps the local `build/` directory out of the build
+A build stage, `FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine`, builds
+`hub-ctrl-man/`. It copies `pocket-id-controller/` in too, because the
+manager imports the Pocket ID package by path. It runs `apk add git` first,
+because the site controller is a git dependency
+([site](../primitives/site.md#local-repo)). It runs `gleam test` in both
+packages and then `gleam export erlang-shipment`. The output is BEAM files
+plus `entrypoint.sh`. The image copies it to `/usr/lib/hub-ctrl-man/`.
+`manifest.toml` pins the Hex dependencies and the git commit.
+`.containerignore` keeps the local `build/` directories out of the build
 context.
-
-## Under the manager design
-
-**Not built.** The build stage builds `hub-ctrl-man/` instead of
-`pocket-id-controller/`, and copies both directories in, because the manager
-imports the Pocket ID package by path. It runs `apk add git` first, because
-the site controller is a git dependency. The shipment goes to
-`/usr/lib/hub-ctrl-man/`.
 
 ## Toolchain at runtime
 
-**Not built.** The site controller runs `gleam` on the hub. The image copies
-three things for it:
+The site controller runs `gleam` on the hub. The image adds three things for
+it:
 
 - `gleam` from the build image's `/bin/gleam`. It is a static binary, so it
   runs on EL10 unchanged.
-- `rebar3` from the build image's `/usr/local/bin/rebar3`. It is an escript,
-  so it runs on the installed Erlang. Gleam needs it for Erlang packages
+- `rebar3` from the build image's `/usr/local/bin/rebar3`, to `/usr/bin`,
+  because the image turns `/usr/local` into a link to `/var`. It is an
+  escript, so it runs on the installed Erlang. Gleam needs it for Erlang packages
   such as mist's `hpack_erl`.
 - `git-core`, installed with dnf, for the fetch.
 

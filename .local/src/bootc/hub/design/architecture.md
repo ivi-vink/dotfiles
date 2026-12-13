@@ -10,9 +10,8 @@ proxies each host name to a service on loopback. People sign in to the hub's
 apps with passkeys through Pocket ID. The hub also serves a blog, the site,
 that it rebuilds from git.
 
-**Not built.** The [manager](./primitives/manager.md) and the
-[site](./primitives/site.md) are a design. Today the Pocket ID controller runs
-alone as `pocket-id-controller@public`.
+**Not verified.** The [manager](./primitives/manager.md) and the
+[site](./primitives/site.md) have not run on the VM.
 
 ## The story, top down
 
