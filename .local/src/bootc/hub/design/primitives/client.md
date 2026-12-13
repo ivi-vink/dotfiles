@@ -69,7 +69,8 @@ login comes back to the page instead of into the Vikunja app.
    line (systemd expands variables there, not in `Environment=`).
 3. Give the app's unit
    `LoadCredential=client-secret:/var/lib/pocket-id-controller/public/<id>.secret`
-   and `Wants=`/`After=pocket-id-controller@public.service`.
+   and `Wants=`/`After=pocket-id-controller@public.service`. Under the
+   [manager](./manager.md) design this becomes `hub-ctrl-man.service`.
 4. Make the app read its secret from `$CREDENTIALS_DIRECTORY/client-secret`.
 
 ## What is not managed

@@ -28,7 +28,8 @@ depend on a primitive, give it a doc under `enablers/`.
 - **Backups**: duplicity sends `/var/lib/radicale`, `/var/lib/vikunja` and
   `/var/lib/vaultwarden` to
   Exoscale SOS daily, encrypted to the YubiKey's gpg subkey (baked by
-  `make backup-key`). Pocket ID and controller state are not backed up. A lost secret
+  `make backup-key`). Pocket ID, controller and site state are not backed up.
+  The site is rebuilt from git on the next pass ([site](./primitives/site.md)). A lost secret
   file is regenerated, as [secret](./primitives/secret.md) describes; a lost
   Pocket ID instance loses its users and passkeys
   (`secretfs/etc/duplicity/backup.env`; compose backs up to RustFS instead).

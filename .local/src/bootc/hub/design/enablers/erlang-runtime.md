@@ -1,13 +1,15 @@
 ---
 audience: maintainer
-enables: [controller]
+enables: [manager, site]
 last-verified: 2026-11-27 @ 8b4fa2c
 ---
 
 # Erlang runtime
 
-The [controller](../primitives/controller.md) is Gleam compiled to Erlang. The
-image needs an Erlang runtime to run it and a Gleam compiler to build it.
+The [manager](../primitives/manager.md) and its controllers are Gleam
+compiled to Erlang. The image needs an Erlang runtime to run them and a Gleam
+compiler to build them. The [site](../primitives/site.md) is rebuilt on the
+hub, so the image also carries the Gleam toolchain at runtime.
 
 ## Build
 
@@ -17,6 +19,30 @@ files plus `entrypoint.sh`. The image copies it to
 `/usr/lib/pocket-id-controller/`. `manifest.toml` pins the Hex dependencies.
 `.containerignore` keeps the local `build/` directory out of the build
 context.
+
+## Under the manager design
+
+**Not built.** The build stage builds `hub-ctrl-man/` instead of
+`pocket-id-controller/`, and copies both directories in, because the manager
+imports the Pocket ID package by path. It runs `apk add git` first, because
+the site controller is a git dependency. The shipment goes to
+`/usr/lib/hub-ctrl-man/`.
+
+## Toolchain at runtime
+
+**Not built.** The site controller runs `gleam` on the hub. The image copies
+three things for it:
+
+- `gleam` from the build image's `/bin/gleam`. It is a static binary, so it
+  runs on EL10 unchanged.
+- `rebar3` from the build image's `/usr/local/bin/rebar3`. It is an escript,
+  so it runs on the installed Erlang. Gleam needs it for Erlang packages
+  such as mist's `hpack_erl`.
+- `git-core`, installed with dnf, for the fetch.
+
+Copying `gleam` from the build image keeps the image build and the hub's
+rebuild on the same Gleam version. A site built on the hub is compiled by
+the hub's own OTP, so the version rule below does not apply to it.
 
 ## Runtime
 

@@ -7,7 +7,12 @@ last-verified: 2026-11-27 @ 8b4fa2c
 
 The hub is one bootc image. Traefik terminates TLS on ports 80 and 443 and
 proxies each host name to a service on loopback. People sign in to the hub's
-apps with passkeys through Pocket ID.
+apps with passkeys through Pocket ID. The hub also serves a blog, the site,
+that it rebuilds from git.
+
+**Not built.** The [manager](./primitives/manager.md) and the
+[site](./primitives/site.md) are a design. Today the Pocket ID controller runs
+alone as `pocket-id-controller@public`.
 
 ## The story, top down
 
@@ -25,8 +30,8 @@ Each client needs a secret. The [secret](./primitives/secret.md) is generated
 on the hub, stored in one file per client, and handed to the app as a systemd
 credential. No secret is baked into the image or kept in git.
 
-The [controller](./primitives/controller.md) connects these. One controller
-runs per instance. It reads the client files, creates or overwrites each
+The [controller](./primitives/controller.md) connects these. The Pocket ID
+controller runs for the `public` instance. It reads the client files, creates or overwrites each
 client in Pocket ID, and makes sure each client has exactly its one secret. It
 tells systemd it is ready after the first pass that fully succeeds. The apps
 are ordered after it, so they start with their client and secret in place.
@@ -34,6 +39,18 @@ are ordered after it, so they start with their client and secret in place.
 Some routes front an app that cannot do OIDC. [Forward
 auth](./primitives/forward-auth.md) puts oauth2-proxy in front of those. It is
 itself one of the controller's clients.
+
+The [manager](./primitives/manager.md), `hub-ctrl-man`, runs every
+controller in one process. Each controller is its own Gleam package. The
+Pocket ID controller lives in this repo. The site controller is the root
+package of the site's repo, and the image build imports it as a git
+dependency. Blogatto and Lustre stay out of the manager's build.
+
+The [site](./primitives/site.md) is a blog at `blog.$HUB_DOMAIN`. The site
+controller fetches the site's repo, builds the static pages and the server
+with the Gleam toolchain in the image, and publishes a release.
+`site.service` serves that release: static files plus Lustre server
+components over WebSockets. It runs as its own user with no credentials.
 
 ## Who uses which client
 
@@ -53,15 +70,20 @@ the public name. The controller reaches it on loopback instead.
 
 ```
 pocket-id@public          generates encryption-key and static-api-key
-  └─ pocket-id-controller@public   Type=notify, ready after the first full pass
+  └─ hub-ctrl-man          Type=notify, ready after the Pocket ID controller's first full pass
        ├─ vikunja                  LoadCredential=client-secret:…/vikunja.secret
        ├─ headscale                LoadCredential=client-secret:…/headscale.secret
        ├─ oauth2-proxy             LoadCredential=client-secret:…/oauth2-proxy.secret
        └─ vaultwarden              LoadCredential=client-secret:…/vaultwarden.secret
+
+site                      starts once /var/lib/site/current exists
+site-restart.path         restarts site after each release
 ```
 
-The apps use `Wants=` and `After=` on the controller, not `Requires=`. Once
-the secret files exist, an app still starts when the controller is down.
+The apps use `Wants=` and `After=` on the manager, not `Requires=`. Once
+the secret files exist, an app still starts when the manager is down. The
+site is not ordered after the manager. It serves the last release whether or
+not the manager runs.
 
 ## Why a controller
 

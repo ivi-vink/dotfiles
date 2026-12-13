@@ -5,10 +5,19 @@ last-verified: 2026-11-27 @ 8b4fa2c
 
 # Controller
 
-The controller makes an [instance](./instance.md) match its
-[client](./client.md) files. One runs per instance as
-`pocket-id-controller@<instance>.service`. It is a Gleam program on the
-Erlang VM (`pocket-id-controller/`).
+A controller is one reconcile loop that the [manager](./manager.md) runs. The
+hub has two. The site controller is described under [site](./site.md). This
+doc describes the Pocket ID controller.
+
+The Pocket ID controller makes an [instance](./instance.md) match its
+[client](./client.md) files. Only `public` has one. It is the Gleam package
+`pocket_id_controller` (`pocket-id-controller/`).
+
+**Not built.** Today the package is its own program,
+`pocket-id-controller@<instance>.service`, with its own loop, readiness and
+sandbox. The design turns it into a library that `hub-ctrl-man` imports. Its
+pass, inputs and pages stay the same. Its loop, readiness and sandbox move to
+the [manager](./manager.md).
 
 ## Inputs
 
@@ -17,12 +26,13 @@ Erlang VM (`pocket-id-controller/`).
 | `POCKET_ID_URL`         | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 | `HUB_DOMAIN`            | `rootfs/etc/hub.env`, put into the client files             |
 | `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
-| `STATE_DIRECTORY`       | systemd, from `StateDirectory=`                             |
+| `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`. Today `STATE_DIRECTORY` |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |
 | `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/<instance>`      |
 | `PAGES_PORT`            | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 
-A missing input stops the program at startup with a message that names it.
+A missing input makes `new` return an error that names it, and the manager
+stops at startup.
 
 The controller talks to Pocket ID over plain HTTP on loopback. So it needs
 no certificate and does not depend on Traefik or DNS.
@@ -40,9 +50,8 @@ every client succeeded. Every call sends the `X-API-Key` header.
 
 ## The loop
 
-After a pass that succeeds, the controller waits five minutes. After a pass
-that fails, it logs one line per failed client to stderr and waits ten
-seconds. stdout and stderr go to the journal.
+The [manager](./manager.md#the-loops) runs the pass every five minutes, and
+ten seconds after a pass that fails. Each failed client is one error line.
 
 The loop is level-triggered. It does not watch for changes; it compares
 desired and actual state on every pass. A change made in the admin UI is undone on
@@ -50,13 +59,13 @@ the next pass.
 
 ## Readiness
 
-The unit is `Type=notify`. After the first pass that succeeds, the controller
-sends `READY=1` to `$NOTIFY_SOCKET` from a small Erlang function
-(`pocket-id-controller/src/pocket_id_controller_ffi.erl`). The shipment's
-`entrypoint.sh` uses `exec`, so the Erlang VM is the unit's main process and
-the default `NotifyAccess=main` accepts the message.
+The Pocket ID controller gates the manager's readiness. The manager sends
+`READY=1` to `$NOTIFY_SOCKET` after this controller's first pass that
+succeeds ([manager](./manager.md#readiness)). The shipment's `entrypoint.sh`
+uses `exec`, so the Erlang VM is the unit's main process and the default
+`NotifyAccess=main` accepts the message.
 
-Until it is ready, the apps ordered after it wait. `TimeoutStartSec=5min`
+Until it is ready, the apps ordered after `hub-ctrl-man.service` wait. `TimeoutStartSec=5min`
 bounds that wait. If Pocket ID is still down after five minutes, the unit
 fails, systemd restarts it, and the apps start anyway. An app whose secret
 file does not exist yet then fails at its credential step.
@@ -89,19 +98,9 @@ exists.
 
 Files are read on every request, so a changed page needs no restart.
 
-## Why a plain loop
-
-The reconcile pass is one recursive function, not an OTP actor tree. Pass
-state is rebuilt from Pocket ID and the files each time, so there is nothing
-to supervise. The pages listener is mist's own supervisor, linked to the main
-process. A crash ends the process and systemd's `Restart=on-failure`
-restarts it.
-
-## Sandbox
-
-The unit runs as a `DynamicUser` with `ProtectSystem=strict`. It can write
-only its state directory. The syscall filter and other options match the
-hub's other units.
+`new` starts the pages listener. Its mist supervisor is linked to the
+manager's main process, so a crash there restarts the whole unit
+([manager](./manager.md#failure)).
 
 ## Tests
 

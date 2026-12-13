@@ -1,17 +1,24 @@
 # Design docs
 
-These docs describe how the hub signs people in. A doc belongs here only if it
-describes one of the **five primitives**, or says which primitive it
-**enables**. The primitives are the concepts you work with when you add an app
-or change who can sign in:
+These docs describe how the hub signs people in and how it keeps the state it
+owns in line with its sources. A doc belongs here only if it describes one of
+the **seven primitives**, or says which primitive it **enables**. The
+primitives are the concepts you work with when you add an app, change who can
+sign in, or change what the site serves:
 
 | Primitive        | What it is                                                         |
 | ---------------- | ------------------------------------------------------------------ |
 | **Instance**     | One Pocket ID process with its own origin, state and admin key     |
 | **Client**       | One JSON file that is a Pocket ID OIDC client with a fixed ID      |
 | **Secret**       | The single client secret the controller owns for each client       |
-| **Controller**   | A loop per instance that makes Pocket ID match the client files    |
+| **Manager**      | `hub-ctrl-man`, the one process that runs every controller         |
+| **Controller**   | A reconcile loop the manager runs; Pocket ID and the site have one |
 | **Forward auth** | oauth2-proxy in front of routes whose app cannot do OIDC itself    |
+| **Site**         | The blog, rebuilt on the hub from its git repo and served by its own unit |
+
+**Not built.** The manager, the site controller and the site are a design.
+The image still runs `pocket-id-controller@public`. Each doc that describes
+the new design says so in its first section.
 
 A subsystem gets a doc under `enablers/` only if it answers "what does this do
 so that primitive X works?" and names that primitive in its header. Anything
@@ -69,20 +76,22 @@ Write in plain English:
 | [instance](./primitives/instance.md)         | Only `public` has a controller                              |
 | [client](./primitives/client.md)             | Deleting a file does not delete the client                  |
 | [secret](./primitives/secret.md)             | No rotation command; delete the file and restart            |
-| [controller](./primitives/controller.md)     | Reconcile pass, readiness, failure handling                 |
+| [manager](./primitives/manager.md)           | Controller contract, loops, readiness. Not built            |
+| [controller](./primitives/controller.md)     | The Pocket ID controller's pass and pages                   |
 | [forward-auth](./primitives/forward-auth.md) | Homepage only; Radicale keeps Traefik basicAuth             |
+| [site](./primitives/site.md)                 | The site controller and `site.service`. Not built           |
 
 ### Enablers
 
 | Doc                                                        | Enables            | Notes                                        |
 | ---------------------------------------------------------- | ------------------ | -------------------------------------------- |
-| [erlang-runtime](./enablers/erlang-runtime.md)             | controller         | RabbitMQ el10 RPM, Gleam build stage         |
+| [erlang-runtime](./enablers/erlang-runtime.md)             | manager, site      | RabbitMQ el10 RPM, Gleam in the image        |
 | [systemd-credentials](./enablers/systemd-credentials.md)   | secret, instance   | Not verified on the VM yet                   |
 
 ## Reading order
 
 1. [architecture.md](./architecture.md)
-2. `primitives/`, in this order: instance → client → secret → controller →
-   forward-auth
+2. `primitives/`, in this order: instance → client → secret → manager →
+   controller → forward-auth → site
 3. `pocket-id-controller/src/pocket_id_controller.gleam`, which is short
 4. `enablers/` as needed, following the `enables:` links
