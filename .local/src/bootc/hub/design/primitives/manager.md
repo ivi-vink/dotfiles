@@ -9,7 +9,7 @@ The manager is `hub-ctrl-man`, one Gleam program on the Erlang VM that runs
 every [controller](./controller.md) on the hub. It runs as
 `hub-ctrl-man.service`. Its source is `hub-ctrl-man/`.
 
-**Not built.** This doc is the design. The image still runs
+The program is built. **Not built.** The image still runs
 `pocket-id-controller@public.service`, which is the Pocket ID controller with
 its own loop.
 
@@ -27,12 +27,16 @@ dependencies in `hub-ctrl-man/gleam.toml`:
 | Package                | Source                                   | How it is imported                          |
 | ---------------------- | ---------------------------------------- | ------------------------------------------- |
 | `pocket_id_controller` | `pocket-id-controller/` in this repo     | path dependency, `../pocket-id-controller`  |
-| `site_controller`      | the root of the site's public GitHub repo | git dependency, pinned to a commit         |
+| `site_controller`      | the root of the site's repo              | git dependency on its `main` branch         |
 
 `manifest.toml` pins the git dependency's commit. Bumping the site controller
-means bumping that `ref` and rebuilding the image. A new post does not need
-that. The [site](./site.md) rebuilds content and server code from the repo at
-runtime.
+means running `gleam update site_controller` in `hub-ctrl-man/` and
+rebuilding the image. A new post does not need that. The [site](./site.md)
+rebuilds content and server code from the repo at runtime.
+
+**Not built.** The site's GitHub repo. The git URL is a local checkout,
+`file:///Users/ivi/.local/src/site`, because Gleam does not accept a relative
+git URL. The image build cannot reach that path.
 
 The controller packages are libraries. They have no `main`, do not send
 `sd_notify` and do not loop. The manager owns all three.
@@ -71,7 +75,9 @@ the manager owns:
 | `pocket-id` | 5 min    | 10 s  | yes             |
 | `site`      | 5 min    | 1 min | no              |
 
-A `new` that returns `Error` stops the program at startup with that message.
+The manager calls every `new` before it starts any loop. A `new` that returns
+`Error` stops the program with exit status 1. The message goes to stderr,
+prefixed with the controller's name.
 
 ## The loops
 
@@ -88,8 +94,8 @@ build can take minutes. The Pocket ID pass must not wait for it.
 The unit is `Type=notify`. The manager sends `READY=1` once every controller
 that gates readiness has had one pass that succeeds. The site does not gate
 it, so a slow or failing build never delays the apps that wait for their
-client secrets. The `sd_notify` FFI moves from the Pocket ID package to
-`hub-ctrl-man/src/hub_ctrl_man_ffi.erl`.
+client secrets. The manager also prints `ready` to stdout. The `sd_notify`
+FFI is in `hub-ctrl-man/src/hub_ctrl_man_ffi.erl`.
 
 `TimeoutStartSec=5min` and the apps' ordering stay as
 [controller](./controller.md#readiness) describes.

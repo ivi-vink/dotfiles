@@ -1,15 +1,13 @@
-//// Reconciles Pocket ID OIDC clients against JSON files, one controller per
-//// Pocket ID instance (see pocket-id-controller@.service).
+//// Reconciles Pocket ID OIDC clients against JSON files. A library that
+//// hub-ctrl-man runs through `new`; the manager owns the loop and readiness.
 ////
 //// Every `*.json` file in $CLIENTS_DIRECTORY is a Pocket ID client body
 //// (OidcClientCreateDto) with a fixed "id"; "${HUB_DOMAIN}" and
 //// "${HUB_PRIVATE_DOMAIN}" in it are replaced from /etc/hub.env. On every pass the
 //// controller creates the client or PUTs the file over it (PUT is a full replace, so the
 //// file is the whole truth), then makes sure the client has exactly one
-//// secret: the one in $STATE_DIRECTORY/<id>.secret, generated on first use.
-//// Apps read that file through systemd LoadCredential=. READY=1 is sent
-//// after the first pass that fully succeeds, so apps ordered After= this unit
-//// start with their client and secret in place.
+//// secret: the one in $SECRETS_DIRECTORY/<id>.secret, generated on first use.
+//// Apps read that file through systemd LoadCredential=.
 ////
 //// It also serves the static pages in $PAGES_DIRECTORY (see
 //// pocket_id_controller/pages.gleam).
@@ -17,13 +15,11 @@
 import envoy
 import gleam/bit_array
 import gleam/dynamic/decode
-import gleam/erlang/process
 import gleam/http
 import gleam/http/request.{type Request}
 import gleam/http/response.{type Response}
 import gleam/httpc
 import gleam/int
-import gleam/io
 import gleam/json
 import gleam/list
 import gleam/option
@@ -39,7 +35,7 @@ pub type Config {
     domain: String,
     private_domain: String,
     clients_dir: String,
-    state_dir: String,
+    secrets_dir: String,
   )
 }
 
@@ -47,64 +43,46 @@ pub type Secret {
   Secret(id: String, prefix: String, is_active: Bool)
 }
 
-const interval_ms = 300_000
-
-const retry_ms = 10_000
-
-pub fn main() -> Nil {
-  let assert Ok(url) = envoy.get("POCKET_ID_URL") as "POCKET_ID_URL not set"
-  let assert Ok(base) = request.to(url) as "POCKET_ID_URL is not a URL"
-  let assert Ok(creds) = envoy.get("CREDENTIALS_DIRECTORY")
-    as "CREDENTIALS_DIRECTORY not set (LoadCredential=api-key:...)"
-  let assert Ok(api_key) = simplifile.read(creds <> "/api-key")
-    as "cannot read the api-key credential"
-  let assert Ok(domain) = envoy.get("HUB_DOMAIN")
-    as "HUB_DOMAIN not set (EnvironmentFile=/etc/hub.env)"
-  let assert Ok(private_domain) = envoy.get("HUB_PRIVATE_DOMAIN")
-    as "HUB_PRIVATE_DOMAIN not set (EnvironmentFile=/etc/hub.env)"
-  let assert Ok(clients_dir) = envoy.get("CLIENTS_DIRECTORY")
-    as "CLIENTS_DIRECTORY not set"
-  let assert Ok(state_dir) = envoy.get("STATE_DIRECTORY")
-    as "STATE_DIRECTORY not set (StateDirectory=)"
-  let assert Ok(pages_dir) = envoy.get("PAGES_DIRECTORY")
-    as "PAGES_DIRECTORY not set"
-  let assert Ok(pages_port) = result.try(envoy.get("PAGES_PORT"), int.parse)
-    as "PAGES_PORT not set to a port number"
-  // The listener's supervisor is linked to this process: if either dies, the
+/// Reads the inputs, starts the pages listener and returns one pass.
+pub fn new() -> Result(fn() -> Result(Nil, List(String)), String) {
+  use url <- result.try(env("POCKET_ID_URL"))
+  use base <- result.try(
+    request.to(url) |> result.replace_error("POCKET_ID_URL is not a URL"),
+  )
+  use creds <- result.try(env("CREDENTIALS_DIRECTORY"))
+  use api_key <- result.try(
+    simplifile.read(creds <> "/api-key")
+    |> result.replace_error(
+      "cannot read $CREDENTIALS_DIRECTORY/api-key (LoadCredential=api-key:...)",
+    ),
+  )
+  use domain <- result.try(env("HUB_DOMAIN"))
+  use private_domain <- result.try(env("HUB_PRIVATE_DOMAIN"))
+  use clients_dir <- result.try(env("CLIENTS_DIRECTORY"))
+  use secrets_dir <- result.try(env("SECRETS_DIRECTORY"))
+  use pages_dir <- result.try(env("PAGES_DIRECTORY"))
+  use pages_port <- result.try(
+    result.try(env("PAGES_PORT"), fn(p) {
+      int.parse(p) |> result.replace_error("PAGES_PORT is not a port number")
+    }),
+  )
+  // The listener's supervisor is linked to the caller: if either dies, the
   // VM exits and systemd restarts the unit.
-  pages.start(pages_dir, pages_port)
-  loop(
+  use _ <- result.try(pages.start(pages_dir, pages_port))
+  let config =
     Config(
       base:,
       api_key: string.trim(api_key),
       domain:,
       private_domain:,
       clients_dir:,
-      state_dir:,
-    ),
-    False,
-  )
+      secrets_dir:,
+    )
+  Ok(fn() { reconcile(config) |> result.replace(Nil) })
 }
 
-fn loop(config: Config, ready: Bool) -> Nil {
-  let #(ready, sleep) = case reconcile(config) {
-    Ok(n) -> {
-      case ready {
-        True -> Nil
-        False -> {
-          io.println("reconciled " <> int.to_string(n) <> " clients, ready")
-          notify("READY=1")
-        }
-      }
-      #(True, interval_ms)
-    }
-    Error(errors) -> {
-      list.each(errors, io.println_error)
-      #(ready, retry_ms)
-    }
-  }
-  process.sleep(sleep)
-  loop(config, ready)
+fn env(name: String) -> Result(String, String) {
+  envoy.get(name) |> result.replace_error(name <> " not set")
 }
 
 /// One pass over all client files; every client is tried even if one fails.
@@ -152,7 +130,7 @@ fn reconcile_client(config: Config, path: String) -> Result(Nil, String) {
     _ -> unexpected(found)
   })
   use secret <- result.try(ensure_secret_file(
-    config.state_dir <> "/" <> id <> ".secret",
+    config.secrets_dir <> "/" <> id <> ".secret",
   ))
   use secrets <- result.try(list_secrets(config, client_path <> "/secrets"))
   let #(ours, stale) = list.partition(secrets, owns(secret, _))
@@ -246,9 +224,6 @@ fn expect(
 fn unexpected(resp: Response(String)) -> Result(a, String) {
   Error("HTTP " <> int.to_string(resp.status) <> ": " <> resp.body)
 }
-
-@external(erlang, "pocket_id_controller_ffi", "notify")
-fn notify(state: String) -> Nil
 
 @external(erlang, "pocket_id_controller_ffi", "random_bytes")
 fn random_bytes(n: Int) -> BitArray

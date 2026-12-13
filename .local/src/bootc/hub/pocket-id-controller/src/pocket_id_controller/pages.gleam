@@ -9,6 +9,7 @@ import gleam/http/request.{type Request}
 import gleam/http/response.{type Response}
 import gleam/list
 import gleam/option
+import gleam/result
 import gleam/string
 import mist
 
@@ -17,14 +18,15 @@ import mist
 const csp =
   "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-pub fn start(root: String, port: Int) -> Nil {
-  let assert Ok(_) =
-    mist.new(handle(root, _))
-    |> mist.bind("127.0.0.1")
-    |> mist.port(port)
-    |> mist.start
-    as "cannot start the pages listener"
-  Nil
+pub fn start(root: String, port: Int) -> Result(Nil, String) {
+  mist.new(handle(root, _))
+  |> mist.bind("127.0.0.1")
+  |> mist.port(port)
+  |> mist.start
+  |> result.replace(Nil)
+  |> result.map_error(fn(e) {
+    "cannot start the pages listener: " <> string.inspect(e)
+  })
 }
 
 fn handle(

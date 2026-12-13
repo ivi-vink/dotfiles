@@ -13,11 +13,12 @@ The Pocket ID controller makes an [instance](./instance.md) match its
 [client](./client.md) files. Only `public` has one. It is the Gleam package
 `pocket_id_controller` (`pocket-id-controller/`).
 
-**Not built.** Today the package is its own program,
-`pocket-id-controller@<instance>.service`, with its own loop, readiness and
-sandbox. The design turns it into a library that `hub-ctrl-man` imports. Its
-pass, inputs and pages stay the same. Its loop, readiness and sandbox move to
-the [manager](./manager.md).
+The package is a library that `hub-ctrl-man` imports through `new`
+([manager](./manager.md#the-controller-contract)). Its loop and readiness are
+in the manager.
+
+**Not built.** The image still builds the package as its own program for
+`pocket-id-controller@<instance>.service`, which no longer has a `main`.
 
 ## Inputs
 
@@ -25,14 +26,16 @@ the [manager](./manager.md).
 | ----------------------- | ----------------------------------------------------------- |
 | `POCKET_ID_URL`         | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 | `HUB_DOMAIN`            | `rootfs/etc/hub.env`, put into the client files             |
+| `HUB_PRIVATE_DOMAIN`    | `rootfs/etc/hub.env`, put into the client files             |
 | `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
-| `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`. Today `STATE_DIRECTORY` |
+| `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`            |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |
 | `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/<instance>`      |
 | `PAGES_PORT`            | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 
 A missing input makes `new` return an error that names it, and the manager
-stops at startup.
+stops at startup. So does a `PAGES_PORT` that is not a number, an `api-key`
+file that cannot be read, or a pages listener that cannot bind.
 
 The controller talks to Pocket ID over plain HTTP on loopback. So it needs
 no certificate and does not depend on Traefik or DNS.
