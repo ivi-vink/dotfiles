@@ -27,6 +27,10 @@
         href: https://vault.{{HOMEPAGE_VAR_HUB_PRIVATE_DOMAIN}}
         description: Vaultwarden password manager
         icon: vaultwarden.png
+    - Blog:
+        href: https://blog.{{HOMEPAGE_VAR_HUB_DOMAIN}}
+        description: The site, rebuilt from its git repo
+        icon: mdi-post-outline
     - VPN:
         href: https://headscale.{{HOMEPAGE_VAR_HUB_DOMAIN}}
         description: Headscale (Tailscale) control server

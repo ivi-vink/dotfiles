@@ -6,13 +6,12 @@ last-verified: not built
 # Site
 
 The site is a blog with static files such as a CV, served at
-`https://blog.$HUB_DOMAIN`. Its source is a public
-GitHub repo, separate from this one. The hub rebuilds it from that repo
+`https://blog.$HUB_DOMAIN`. Its source is a git repo, separate from this
+one. For now that repo is local ([local repo](#local-repo)). The hub rebuilds it from that repo
 whenever the repo changes. The site controller does the rebuild and the
 [manager](./manager.md) runs it. `site.service` serves the result.
 
-**Not built.** This doc is the design. The site repo, its controller and
-`site.service` do not exist yet.
+**Not verified.** The site has not been built or served on the VM.
 
 ## The site repo
 
@@ -66,7 +65,7 @@ The site controller's inputs:
 
 | Input                 | Source                                                     |
 | --------------------- | ---------------------------------------------------------- |
-| `SITE_REPO`           | `rootfs/etc/hub-ctrl-man/site.env`, the repo's HTTPS URL   |
+| `SITE_REPO`           | `rootfs/etc/hub-ctrl-man/site.env`, the repo's URL         |
 | `SITE_REF`            | `rootfs/etc/hub-ctrl-man/site.env`, the branch to follow   |
 | `SITE_WORK_DIRECTORY` | the unit, `/var/lib/hub-ctrl-man/site`                     |
 | `SITE_DIRECTORY`      | the unit, `/var/lib/site`                                  |
@@ -114,9 +113,11 @@ It builds the release, then renames a new `current` symlink over the old
 one, then writes `revision` through a temporary file and a rename. It keeps
 the previous release and deletes older ones.
 
-`rootfs/usr/lib/tmpfiles.d/site.conf` creates `/var/lib/site` with mode 0750,
-owned by `hub-ctrl-man` with group `site`. So `site.service` can read the
-releases and nothing else of the manager's.
+`rootfs/usr/lib/tmpfiles.d/site.conf` creates `/var/lib/site` with mode 2750,
+owned by `hub-ctrl-man` with group `site`. The setgid bit gives every file
+and directory below it group `site`. The manager's `UMask=0027` makes them
+group-readable. So `site.service` can read the releases and nothing else of
+the manager's. This was tested in an AlmaLinux bootc 10 container.
 
 ## Serving
 
@@ -139,8 +140,8 @@ the `revision` file as the restart signal.
 A restart drops every open component WebSocket. The static pages keep
 working through `current` while the server restarts.
 
-**Not verified.** `PathChanged=` fires when a file is renamed over the
-watched path, not only when it is written and closed.
+`PathChanged=` also fires when a file is renamed over the watched path. This
+was tested in an AlmaLinux bootc 10 container with systemd 257.
 
 **Not verified.** Lustre's client runtime reconnects after the server
 restarts. If it does not, a reader reloads the page.
@@ -148,7 +149,8 @@ restarts. If it does not, a reader reloads the page.
 Traefik routes `Host(blog.$HUB_DOMAIN)` to `127.0.0.1:1413`
 (`rootfs/etc/traefik/config/site.yaml`). Traefik passes WebSocket upgrades
 through without extra config. The site has no sign-in, so it has no
-[client](./client.md).
+[client](./client.md). Its Let's Encrypt certificate needs a public DNS
+record for `blog.$HUB_DOMAIN`. Homepage links to the site.
 
 ## Git credential
 
@@ -165,6 +167,26 @@ The repo is public, so the controller needs no credential and none is in
 
 The image build would also need the token, through a build secret in the
 manager's build stage, because the controller is a git dependency there.
+
+## Local repo
+
+For now the site repo is local, at `~/.local/src/site` on the build machine.
+`hub-ctrl-man/gleam.toml` names it by that path as a `file://` URL, because
+Gleam takes no relative git URLs. `make build` passes the repo as the build
+context `site`. The build stage mounts it and points the URL at the mount
+with git's `url.<base>.insteadOf`. Gleam fetches git dependencies with git,
+so it follows that setting (`Containerfile`).
+
+The hub cannot reach the build machine. So `make run` and `compose.yaml`
+mount the repo read-only at `/var/srv/site`, and `SITE_REPO` defaults to
+`file:///var/srv/site`. Podman cannot mount through the image's `/srv`
+symlink, so the path is `/var/srv`. The mount is owned by another user, and
+git refuses such a repo. So `site.env` marks it as a `safe.directory`
+through `GIT_CONFIG_COUNT`. `SITE_REPO` in the `Makefile` overrides the
+repo's path.
+
+A real deployment needs a `SITE_REPO` the hub can reach, and a `gleam.toml`
+URL the build can reach.
 
 ## Why rebuild on the hub
 

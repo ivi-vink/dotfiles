@@ -77,7 +77,7 @@ unix_socket: /var/run/headscale/headscale.sock
 unix_socket_permission: "0770"
 
 # Sign nodes in with Pocket ID (id.$HUB_DOMAIN). The client "headscale" and
-# its secret are registered by pocket-id-controller@public
+# its secret are registered by hub-ctrl-man
 # (etc/pocket-id-controller/public/headscale.json); headscale.service loads
 # the secret as a systemd credential. Pre-auth keys keep working.
 oidc:

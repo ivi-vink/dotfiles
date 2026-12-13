@@ -9,7 +9,7 @@
 # are redirected to /oauth2/start on the same host, which the routers below
 # forward to oauth2-proxy; it sends the browser to Pocket ID's sign-in page
 # and stores the session in a cookie on the /oauth2/callback URL. The
-# callback URL is registered by pocket-id-controller@public
+# callback URL is registered by hub-ctrl-man
 # (etc/pocket-id-controller/public/oauth2-proxy.json).
 http:
   middlewares:

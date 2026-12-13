@@ -1,4 +1,5 @@
-# Local Gleam build output; the image builds the controller from source.
+# Local Gleam build output; the image builds the manager from source.
 /pocket-id-controller/build
+/hub-ctrl-man/build
 # The local CA key never belongs in the build context.
 /ca

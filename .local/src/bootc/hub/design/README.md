@@ -16,9 +16,8 @@ sign in, or change what the site serves:
 | **Forward auth** | oauth2-proxy in front of routes whose app cannot do OIDC itself    |
 | **Site**         | The blog, rebuilt on the hub from its git repo and served by its own unit |
 
-**Not built.** The manager, the site controller and the site are a design.
-The image still runs `pocket-id-controller@public`. Each doc that describes
-the new design says so in its first section.
+**Not verified.** The manager, the site controller and the site have not
+run on the VM. Each doc that describes them says so in its first section.
 
 A subsystem gets a doc under `enablers/` only if it answers "what does this do
 so that primitive X works?" and names that primitive in its header. Anything
@@ -76,10 +75,10 @@ Write in plain English:
 | [instance](./primitives/instance.md)         | Only `public` has a controller                              |
 | [client](./primitives/client.md)             | Deleting a file does not delete the client                  |
 | [secret](./primitives/secret.md)             | No rotation command; delete the file and restart            |
-| [manager](./primitives/manager.md)           | Controller contract, loops, readiness. Not built            |
+| [manager](./primitives/manager.md)           | Controller contract, loops, readiness, the unit             |
 | [controller](./primitives/controller.md)     | The Pocket ID controller's pass and pages                   |
 | [forward-auth](./primitives/forward-auth.md) | Homepage only; Radicale keeps Traefik basicAuth             |
-| [site](./primitives/site.md)                 | The site controller and `site.service`. Not built           |
+| [site](./primitives/site.md)                 | The site controller and `site.service`. Repo is local       |
 
 ### Enablers
 

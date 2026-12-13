@@ -1,0 +1,8 @@
+[Unit]
+Description=Restart the site after a new release
+# Started by site-restart.path. restart also starts site.service when its
+# condition failed at boot, before the first release existed.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart site.service

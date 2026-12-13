@@ -12,7 +12,7 @@ http:
       - websecure
       service: headscale-local
       tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
-    # The setup instructions, served by pocket-id-controller@public without
+    # The setup instructions, served by hub-ctrl-man without
     # auth, since they are read before a client is set up. Its longer rule
     # outranks the catch-all router above.
     headscale-setup:

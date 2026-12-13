@@ -13,11 +13,10 @@ The Pocket ID controller makes an [instance](./instance.md) match its
 [client](./client.md) files. Only `public` has one. It is the Gleam package
 `pocket_id_controller` (`pocket-id-controller/`).
 
-**Not built.** Today the package is its own program,
-`pocket-id-controller@<instance>.service`, with its own loop, readiness and
-sandbox. The design turns it into a library that `hub-ctrl-man` imports. Its
-pass, inputs and pages stay the same. Its loop, readiness and sandbox move to
-the [manager](./manager.md).
+**Not built.** Today the package is its own program, with its own `main`,
+loop and readiness. The design turns it into a library that `hub-ctrl-man`
+imports. Its pass, inputs and pages stay the same. Its loop and readiness
+move to the [manager](./manager.md), and it runs in the manager's unit.
 
 ## Inputs
 
@@ -25,10 +24,10 @@ the [manager](./manager.md).
 | ----------------------- | ----------------------------------------------------------- |
 | `POCKET_ID_URL`         | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 | `HUB_DOMAIN`            | `rootfs/etc/hub.env`, put into the client files             |
-| `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/<instance>`            |
-| `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`. Today `STATE_DIRECTORY` |
+| `CLIENTS_DIRECTORY`     | the unit, `/etc/pocket-id-controller/public`                |
+| `SECRETS_DIRECTORY`     | the unit, `/var/lib/pocket-id-controller/public`            |
 | `$CREDENTIALS_DIRECTORY/api-key` | systemd, from `LoadCredential=` on the instance's `static-api-key` |
-| `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/<instance>`      |
+| `PAGES_DIRECTORY`       | the unit, `/usr/share/pocket-id-controller/public`          |
 | `PAGES_PORT`            | `rootfs/etc/pocket-id-controller/<instance>.env`            |
 
 A missing input makes `new` return an error that names it, and the manager

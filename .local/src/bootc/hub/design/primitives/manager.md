@@ -9,9 +9,7 @@ The manager is `hub-ctrl-man`, one Gleam program on the Erlang VM that runs
 every [controller](./controller.md) on the hub. It runs as
 `hub-ctrl-man.service`. Its source is `hub-ctrl-man/`.
 
-**Not built.** This doc is the design. The image still runs
-`pocket-id-controller@public.service`, which is the Pocket ID controller with
-its own loop.
+**Not verified.** The manager has not run on the VM.
 
 The idea comes from Kubernetes' controller-runtime: one manager process, many
 controllers, each a level-triggered reconcile loop. The hub keeps only that
@@ -27,10 +25,11 @@ dependencies in `hub-ctrl-man/gleam.toml`:
 | Package                | Source                                   | How it is imported                          |
 | ---------------------- | ---------------------------------------- | ------------------------------------------- |
 | `pocket_id_controller` | `pocket-id-controller/` in this repo     | path dependency, `../pocket-id-controller`  |
-| `site_controller`      | the root of the site's public GitHub repo | git dependency, pinned to a commit         |
+| `site_controller`      | the root of the site repo, local for now ([site](./site.md#local-repo)) | git dependency on `main`, pinned to a commit |
 
 `manifest.toml` pins the git dependency's commit. Bumping the site controller
-means bumping that `ref` and rebuilding the image. A new post does not need
+means running `gleam update site_controller` in `hub-ctrl-man/` and
+rebuilding the image. A new post does not need
 that. The [site](./site.md) rebuilds content and server code from the repo at
 runtime.
 
@@ -104,17 +103,20 @@ supervisor tree would add restart bookkeeping for no gain.
 ## The unit
 
 `hub-ctrl-man.service` replaces `pocket-id-controller@.service`. It keeps the
-Pocket ID controller's paths, so no app unit changes:
+Pocket ID controller's paths, so no app's `LoadCredential=` line changes. The
+apps' `Wants=` and `After=` name `hub-ctrl-man.service`.
 
 - `EnvironmentFile=` loads `/etc/hub.env`,
   `/etc/pocket-id-controller/public.env` and `/etc/hub-ctrl-man/site.env`.
 - `LoadCredential=api-key:/var/lib/pocket-id/public/static-api-key` stays.
-- `StateDirectory=pocket-id-controller/public hub-ctrl-man` keeps the client
-  secrets where the apps' `LoadCredential=` lines look. With two entries,
-  `$STATE_DIRECTORY` becomes a colon list. So each controller gets its
-  directory from its own variable: `SECRETS_DIRECTORY` for Pocket ID and
-  `SITE_WORK_DIRECTORY` for the site.
-
+- `StateDirectory=pocket-id-controller/public hub-ctrl-man hub-ctrl-man/site`
+  keeps the client secrets where the apps' `LoadCredential=` lines look.
+  The third entry makes sure the site's work directory exists. With more
+  than one entry, `$STATE_DIRECTORY` becomes a colon list. So each
+  controller gets its directory from its own variable: `SECRETS_DIRECTORY`
+  for Pocket ID and `SITE_WORK_DIRECTORY` for the site.
+- `HOME` and `XDG_CACHE_HOME` point into the site's work directory, for git,
+  `gleam` and `rebar3`.
 - `ReadWritePaths=/var/lib/site` lets the site controller publish releases.
 
 The unit runs as the static user `hub-ctrl-man` from
@@ -125,13 +127,19 @@ group, and `tmpfiles.d` can only name a static user
 that group. The state directories stay mode 0700, so the group cannot reach
 the client secrets.
 
-**Not verified.** systemd moves `/var/lib/private/pocket-id-controller` back
-to `/var/lib/pocket-id-controller` and re-owns it when `DynamicUser=` is
-turned off. If that fails, the controller writes new secrets and the apps
-need one restart ([secret](./secret.md#rotation-and-loss)).
+When `DynamicUser=` is turned off, systemd moves
+`/var/lib/private/pocket-id-controller/public` back to
+`/var/lib/pocket-id-controller/public` and re-owns it. This was tested in an
+AlmaLinux bootc 10 container with systemd 257: a secret written by the old
+unit was kept and owned by `hub-ctrl-man`. If it fails on the VM, the
+controller writes new secrets and the apps need one restart
+([secret](./secret.md#rotation-and-loss)).
 
 The sandbox options stay as they are. The site build adds outbound HTTPS to
-GitHub and hex.pm, which `RestrictAddressFamilies=` already allows.
+the git host and hex.pm, which `RestrictAddressFamilies=` already allows. A
+`git fetch` over HTTPS ran under the unit's sandbox in the same container.
+
+**Not verified.** `gleam` and `rebar3` under the sandbox.
 
 ## Adding a controller
 

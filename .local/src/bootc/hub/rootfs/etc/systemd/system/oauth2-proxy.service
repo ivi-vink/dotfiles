@@ -4,8 +4,8 @@ Documentation=https://oauth2-proxy.github.io/oauth2-proxy/
 # OIDC discovery goes to https://id.$HUB_DOMAIN through Traefik, and the
 # client is registered by the controller; ordering avoids a boot-time
 # restart loop while they come up.
-After=network-online.target traefik.service pocket-id-controller@public.service
-Wants=network-online.target traefik.service pocket-id-controller@public.service
+After=network-online.target traefik.service hub-ctrl-man.service
+Wants=network-online.target traefik.service hub-ctrl-man.service
 X-Restart-Triggers=/etc/oauth2-proxy/oauth2-proxy.cfg /etc/hub.env
 
 [Service]
@@ -16,7 +16,7 @@ X-Restart-Triggers=/etc/oauth2-proxy/oauth2-proxy.cfg /etc/hub.env
 ExecStartPre=/bin/sh -c 'test "$(wc -c < %S/oauth2-proxy/cookie-secret 2>/dev/null)" = 32 || \
     { umask 077; head -c 24 /dev/urandom | base64 -w 0 > %S/oauth2-proxy/cookie-secret; }'
 # %d is the credentials directory; client "oauth2-proxy" is registered by
-# pocket-id-controller@public (etc/pocket-id-controller/public/oauth2-proxy.json).
+# hub-ctrl-man (etc/pocket-id-controller/public/oauth2-proxy.json).
 EnvironmentFile=/etc/hub.env
 ExecStart=/usr/bin/oauth2-proxy --config=/etc/oauth2-proxy/oauth2-proxy.cfg \
     --oidc-issuer-url=https://id.${HUB_DOMAIN} \

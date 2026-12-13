@@ -28,7 +28,7 @@ mode 0600 under a different user. The upstream reference is
 
 | Unit                      | Credential      | How the path is given                                   |
 | ------------------------- | --------------- | ------------------------------------------------------- |
-| `pocket-id-controller@`   | `api-key`       | The program reads `$CREDENTIALS_DIRECTORY/api-key`. Becomes `hub-ctrl-man` ([manager](../primitives/manager.md)) |
+| `hub-ctrl-man`            | `api-key`       | The Pocket ID controller reads `$CREDENTIALS_DIRECTORY/api-key` ([manager](../primitives/manager.md)) |
 | `vikunja`                 | `client-secret` | `clientsecret.file: ${CREDENTIALS_DIRECTORY}/client-secret`; Vikunja expands env vars in the path |
 | `headscale`               | `client-secret` | `client_secret_path: ${CREDENTIALS_DIRECTORY}/client-secret`; Headscale expands env vars too |
 | `oauth2-proxy`            | `client-secret` | `--client-secret-file=%d/client-secret`; `%d` is systemd's specifier for the directory |

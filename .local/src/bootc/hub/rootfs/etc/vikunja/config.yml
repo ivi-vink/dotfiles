@@ -33,7 +33,7 @@ log:
 # https://id.$HUB_DOMAIN, set by vikunja.service.
 #
 # Sign in with Pocket ID next to local accounts. The client
-# "vikunja" and its secret are registered by pocket-id-controller@public
+# "vikunja" and its secret are registered by hub-ctrl-man
 # (etc/pocket-id-controller/public/vikunja.json); vikunja.service loads the
 # secret as a systemd credential. The provider key "pocketid" is part of the
 # callback URL, /auth/openid/pocketid, and must not contain underscores

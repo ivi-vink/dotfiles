@@ -37,13 +37,27 @@ FROM docker.io/tailscale/tailscale:v1.104.7 AS tailscale
 # hub's age key (hub-secrets.service).
 FROM ghcr.io/getsops/sops:v3.13.3 AS sops
 
-# The Pocket ID client controller (pocket-id-controller/), a Gleam program
-# exported as BEAM files plus entrypoint.sh. Its OTP major (29) must not be
-# newer than the Erlang RPM installed below. Dependencies are pinned by
-# manifest.toml.
-FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine AS pocket-id-controller
-COPY pocket-id-controller/ /src/
-RUN cd /src && gleam test && gleam export erlang-shipment
+# hub-ctrl-man (hub-ctrl-man/), the manager that runs every controller, a
+# Gleam program exported as BEAM files plus entrypoint.sh. Its OTP major (29)
+# must not be newer than the Erlang RPM installed below. Dependencies are
+# pinned by manifest.toml. It imports pocket-id-controller/ by path and the
+# site controller from the site repo by git, hence git.
+#
+# gleam.toml names the site repo by its path on the build machine
+# (Gleam takes no relative git URLs); the insteadOf URL must match it. The
+# Makefile passes that repo as the build context "site", and insteadOf points
+# the URL at its mount. The mount can be owned by another user, hence
+# safe.directory.
+FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine AS hub-ctrl-man
+RUN apk add --no-cache git && \
+    git config --global url."file:///site".insteadOf "file:///Users/ivi/.local/src/site" && \
+    git config --global --add safe.directory '*'
+COPY pocket-id-controller/ /src/pocket-id-controller/
+COPY hub-ctrl-man/ /src/hub-ctrl-man/
+RUN --mount=type=bind,from=site,target=/site \
+    cd /src/pocket-id-controller && gleam test && \
+    cd /src/hub-ctrl-man && { test ! -d test || gleam test; } && \
+    gleam export erlang-shipment
 
 
 FROM quay.io/almalinuxorg/almalinux-bootc:10
@@ -62,7 +76,7 @@ FROM quay.io/almalinuxorg/almalinux-bootc:10
 # lint: nonempty-run-tmp, var-tmpfiles). The radicale user is removed from
 # /etc/passwd & co. again: it is created at boot by systemd-sysusers instead
 # (bootc lint: sysusers; see rootfs/usr/lib/sysusers.d/radicale.conf).
-# Erlang (for pocket-id-controller) is in neither AlmaLinux 10 nor EPEL 10:
+# Erlang (for hub-ctrl-man) is in neither AlmaLinux 10 nor EPEL 10:
 # take RabbitMQ's zero-dependency el10 build, pinned by checksum.
 ARG ERLANG_RPM=https://github.com/rabbitmq/erlang-rpm/releases/download/v29.1.3/erlang-29.1.3-1.el10.x86_64.rpm
 ARG ERLANG_SHA256=af5b775a6c023f9a5f1659fc445055e2db5650f3d07774534d0d8643909016dc
@@ -70,7 +84,7 @@ RUN curl -fsSL -o /tmp/erlang.rpm "$ERLANG_RPM" && \
     echo "$ERLANG_SHA256  /tmp/erlang.rpm" | sha256sum -c && \
     dnf -y install epel-release && \
     dnf -y install radicale3 podman-compose python3-pip gnupg2 /tmp/erlang.rpm \
-        libpq mariadb-connector-c && \
+        libpq mariadb-connector-c git-core && \
     rm /tmp/erlang.rpm && \
     python3 -m pip install --break-system-packages --no-cache-dir --prefix /usr \
         --no-deps duplicity==3.2.1 && \
@@ -90,7 +104,12 @@ COPY --from=vaultwarden --chown=root:root /vaultwarden /usr/bin/vaultwarden
 COPY --from=vaultwarden --chown=root:root /web-vault/ /usr/share/vaultwarden/web-vault/
 COPY --from=tailscale --chown=root:root /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/bin/
 COPY --from=sops --chown=root:root /usr/local/bin/sops /usr/bin/sops
-COPY --from=pocket-id-controller --chown=root:root /src/build/erlang-shipment/ /usr/lib/pocket-id-controller/
+COPY --from=hub-ctrl-man --chown=root:root /src/hub-ctrl-man/build/erlang-shipment/ /usr/lib/hub-ctrl-man/
+# The site controller rebuilds the site on the hub with the same gleam that
+# built hub-ctrl-man, plus rebar3 (an escript) for Erlang dependencies, and
+# git-core above. /usr/bin, not /usr/local/bin: /usr/local becomes
+# machine-local below.
+COPY --from=hub-ctrl-man --chown=root:root /bin/gleam /usr/local/bin/rebar3 /usr/bin/
 
 # Image configuration: the Traefik static/dynamic config with its certificate,
 # the Radicale, Headscale and Vikunja configs and the systemd units under
@@ -115,7 +134,7 @@ RUN chmod -R u=rwX,g=rX,o= /etc/traefik
 # podman.socket gives Homepage read access to the container list
 # (mounted as /var/run/docker.sock).
 RUN systemctl enable hub-secrets rshared-root radicale traefik headscale vikunja vaultwarden homepage \
-    pocket-id@public pocket-id-controller@public oauth2-proxy \
+    pocket-id@public hub-ctrl-man site site-restart.path oauth2-proxy \
     tailscaled hub-tailnet-join \
     podman.socket duplicity-backup.timer
 

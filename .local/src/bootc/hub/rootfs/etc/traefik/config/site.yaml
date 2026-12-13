@@ -1,0 +1,20 @@
+# Traefik serves the hub over TLS on the websecure entry point (see
+# traefik.yaml); this route exposes the site (design/primitives/site.md)
+# under https://blog.$HUB_DOMAIN, proxying to site.service's loopback
+# listener. WebSocket upgrades for the Lustre server components under /ws/
+# pass through without extra config. No forward auth: the site is public and
+# has no sign-in.
+http:
+  routers:
+    site:
+      rule: 'Host(`blog.{{ env "HUB_DOMAIN" }}`)'
+      entryPoints:
+      - websecure
+      service: site-local
+      tls: {{ ternary (dict "certResolver" "le") (dict) (ne (env "HUB_DOMAIN") "local.localhost") | toJson }}
+
+  services:
+    site-local:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:1413"
