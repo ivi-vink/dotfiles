@@ -82,6 +82,10 @@ RemoveIPC=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# The site build's rebar3 unpacks Hex tarballs with erl_tar, which chowns
+# what it extracts; ~@privileged blocks that ({inner_tarball,enosys}).
+# Without CAP_CHOWN the unit can only chown to its own user and groups.
+SystemCallFilter=@chown
 # See vikunja.service: unknown syscalls fail instead of killing the VM.
 SystemCallErrorNumber=ENOSYS
 
