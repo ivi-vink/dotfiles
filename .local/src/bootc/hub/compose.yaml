@@ -27,10 +27,6 @@ services:
     build:
       context: .
       dockerfile: Containerfile
-      # The site repo hub-ctrl-man/gleam.toml pins the site controller from
-      # (SITE_REPO in the Makefile).
-      additional_contexts:
-        site: ${SITE_REPO:-${HOME}/.local/src/site}
     platform: linux/amd64
     # Same ref the Makefile build target produces, so `make build` &&
     # `make up` reuse one image.
@@ -58,10 +54,6 @@ services:
       # config hub-secrets decrypts into /etc/duplicity/backup.env.
       - ./rootfs/etc/duplicity/backup.env:/etc/duplicity/rustfs.env:ro
       - ./compose/duplicity-rustfs.conf:/etc/systemd/system/duplicity-backup.service.d/rustfs.conf:ro
-      # The site repo the site controller follows: SITE_REPO in
-      # rootfs/etc/hub-ctrl-man/site.env points here. The VM cannot reach
-      # the build machine's repo otherwise.
-      - ${SITE_REPO:-${HOME}/.local/src/site}:/var/srv/site:ro
     restart: unless-stopped
 
   rustfs:

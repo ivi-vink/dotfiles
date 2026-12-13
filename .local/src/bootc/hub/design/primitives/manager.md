@@ -25,7 +25,7 @@ dependencies in `hub-ctrl-man/gleam.toml`:
 | Package                | Source                                   | How it is imported                          |
 | ---------------------- | ---------------------------------------- | ------------------------------------------- |
 | `pocket_id_controller` | `pocket-id-controller/` in this repo     | path dependency, `../pocket-id-controller`  |
-| `site_controller`      | the root of the site repo, local for now ([site](./site.md#local-repo)) | git dependency on `main`, pinned to a commit |
+| `site_controller`      | the root of the site repo ([site](./site.md#repo)) | git dependency on `main`, pinned to a commit |
 
 `manifest.toml` pins the git dependency's commit. Bumping the site controller
 means running `gleam update site_controller` in `hub-ctrl-man/` and

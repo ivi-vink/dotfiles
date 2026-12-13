@@ -41,21 +41,12 @@ FROM ghcr.io/getsops/sops:v3.13.3 AS sops
 # Gleam program exported as BEAM files plus entrypoint.sh. Its OTP major (29)
 # must not be newer than the Erlang RPM installed below. Dependencies are
 # pinned by manifest.toml. It imports pocket-id-controller/ by path and the
-# site controller from the site repo by git, hence git.
-#
-# gleam.toml names the site repo by its path on the build machine
-# (Gleam takes no relative git URLs); the insteadOf URL must match it. The
-# Makefile passes that repo as the build context "site", and insteadOf points
-# the URL at its mount. The mount can be owned by another user, hence
-# safe.directory.
+# site controller from the public site repo on GitHub by git, hence git.
 FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine AS hub-ctrl-man
-RUN apk add --no-cache git && \
-    git config --global url."file:///site".insteadOf "file:///Users/ivi/.local/src/site" && \
-    git config --global --add safe.directory '*'
+RUN apk add --no-cache git
 COPY pocket-id-controller/ /src/pocket-id-controller/
 COPY hub-ctrl-man/ /src/hub-ctrl-man/
-RUN --mount=type=bind,from=site,target=/site \
-    cd /src/pocket-id-controller && gleam test && \
+RUN cd /src/pocket-id-controller && gleam test && \
     cd /src/hub-ctrl-man && { test ! -d test || gleam test; } && \
     gleam export erlang-shipment
 

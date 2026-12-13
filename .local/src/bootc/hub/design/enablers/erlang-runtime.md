@@ -17,7 +17,7 @@ A build stage, `FROM ghcr.io/gleam-lang/gleam:v1.19.2-erlang-alpine`, builds
 `hub-ctrl-man/`. It copies `pocket-id-controller/` in too, because the
 manager imports the Pocket ID package by path. It runs `apk add git` first,
 because the site controller is a git dependency
-([site](../primitives/site.md#local-repo)). It runs `gleam test` in both
+([site](../primitives/site.md#repo)). It runs `gleam test` in both
 packages and then `gleam export erlang-shipment`. The output is BEAM files
 plus `entrypoint.sh`. The image copies it to `/usr/lib/hub-ctrl-man/`.
 `manifest.toml` pins the Hex dependencies and the git commit.

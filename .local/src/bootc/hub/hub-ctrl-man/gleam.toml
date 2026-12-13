@@ -7,4 +7,4 @@ target = "erlang"
 gleam_stdlib = ">= 0.44.0 and < 2.0.0"
 gleam_erlang = ">= 1.0.0 and < 2.0.0"
 pocket_id_controller = { path = "../pocket-id-controller" }
-site_controller = { git = "file:///Users/ivi/.local/src/site", ref = "main" }
+site_controller = { git = "https://github.com/ivi-vink/site.git", ref = "main" }

@@ -29,11 +29,6 @@ PLATFORM   ?= linux/amd64
 ARCH       ?= x86_64
 
 PODMAN             ?= podman
-# The site repo (design/primitives/site.md). hub-ctrl-man/gleam.toml pins its
-# site controller from here, so build passes it as the build context "site".
-# run and compose.yaml mount it read-only at /var/srv/site, the default
-# SITE_REPO in rootfs/etc/hub-ctrl-man/site.env.
-SITE_REPO          ?= $(HOME)/.local/src/site
 COMPOSE            ?= $(PODMAN) compose
 CONTAINERS_STORAGE ?= /var/lib/containers/storage
 IMAGE_BUILDER      ?= ghcr.io/osbuild/image-builder:latest
@@ -196,7 +191,7 @@ $(SECRET_CERT_KEY): | $(CA_KEY)
 	sops --encrypt --in-place $@ || { rm -f $@; exit 1; }
 
 build: $(SECRET_CERT_KEY)
-	$(PODMAN) build --platform $(PLATFORM) --build-context site=$(SITE_REPO) \
+	$(PODMAN) build --platform $(PLATFORM) \
 		-f Containerfile -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
 output/blueprint.toml: bin/blueprint
@@ -245,7 +240,6 @@ run: $(OUTPUT_DIR)/age.key
 		--volume "$(CURDIR)/$(OUTPUT_DIR)/age.key":$(HUB_AGE_KEY):ro \
 		--volume "$(CURDIR)/$(OUTPUT_DIR)/pocket-id":/var/lib/pocket-id \
 		--volume "$(CONTAINERS_STORAGE)":/var/lib/containers/storage \
-		--volume "$(SITE_REPO)":/var/srv/site:ro \
 		--name $(IMAGE_NAME) $(RUN_FLAGS) $(IMAGE_NAME):$(IMAGE_TAG)
 
 up:

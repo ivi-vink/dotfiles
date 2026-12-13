@@ -7,8 +7,8 @@ last-verified: not built
 
 The site is a blog with static files such as a CV, served at
 `https://blog.$HUB_DOMAIN`. Its source is a git repo, separate from this
-one. For now that repo is local ([local repo](#local-repo)). The hub rebuilds it from that repo
-whenever the repo changes. The site controller does the rebuild and the
+one ([repo](#repo)). The hub rebuilds it from that repo whenever the repo
+changes. The site controller does the rebuild and the
 [manager](./manager.md) runs it. `site.service` serves the result.
 
 **Not verified.** The site has not been built or served on the VM.
@@ -182,25 +182,13 @@ The repo is public, so the controller needs no credential and none is in
 The image build would also need the token, through a build secret in the
 manager's build stage, because the controller is a git dependency there.
 
-## Local repo
+## Repo
 
-For now the site repo is local, at `~/.local/src/site` on the build machine.
-`hub-ctrl-man/gleam.toml` names it by that path as a `file://` URL, because
-Gleam takes no relative git URLs. `make build` passes the repo as the build
-context `site`. The build stage mounts it and points the URL at the mount
-with git's `url.<base>.insteadOf`. Gleam fetches git dependencies with git,
-so it follows that setting (`Containerfile`).
-
-The hub cannot reach the build machine. So `make run` and `compose.yaml`
-mount the repo read-only at `/var/srv/site`, and `SITE_REPO` defaults to
-`file:///var/srv/site`. Podman cannot mount through the image's `/srv`
-symlink, so the path is `/var/srv`. The mount is owned by another user, and
-git refuses such a repo. So `site.env` marks it as a `safe.directory`
-through `GIT_CONFIG_COUNT`. `SITE_REPO` in the `Makefile` overrides the
-repo's path.
-
-A real deployment needs a `SITE_REPO` the hub can reach, and a `gleam.toml`
-URL the build can reach.
+The site repo is public on GitHub, `ivi-vink/site`. The image build and the
+hub both fetch it over HTTPS, so neither needs a credential.
+`hub-ctrl-man/gleam.toml` and `SITE_REPO` in
+`rootfs/etc/hub-ctrl-man/site.env` both name
+`https://github.com/ivi-vink/site.git`.
 
 ## Why rebuild on the hub
 
