@@ -72,10 +72,12 @@ The site controller's inputs:
 
 One pass:
 
-1. `git fetch --depth 1 $SITE_REPO $SITE_REF` into the checkout in the work
-   directory. The first pass runs `git init` first.
+1. `git fetch --depth 1 $SITE_REPO $SITE_REF` into `checkout/` in the work
+   directory. The first pass runs `git init` first. The checkout is a
+   subdirectory so that `git clean` never touches Gleam's cache next to it.
 2. Read the commit with `git rev-parse FETCH_HEAD`.
-3. If it equals `/var/lib/site/revision`, the pass is done.
+3. If it equals `/var/lib/site/revision` and that release still exists, the
+   pass is done.
 4. If it equals `failed-revision` in the work directory, the pass is done. A
    commit that failed to build is not retried until a new commit arrives.
 5. Check out the commit with `--force` and run `git clean -ffdx -e
@@ -87,8 +89,18 @@ One pass:
 
 If step 6 fails, the controller writes the commit to `failed-revision`,
 returns its output's last lines as the error, and leaves the running site
-alone. Each command runs with a 15 minute limit. Gleam's package cache
-lives under the work directory through `XDG_CACHE_HOME`.
+alone. Each command runs with a 15 minute limit. The limit kills only the
+command itself, so an `erl` that `gleam` started can outlive it. Gleam's
+package cache lives under the work directory through `XDG_CACHE_HOME`.
+
+The build needs `rebar3` on `PATH` as well as `gleam`. Blogatto and mist pull
+in Erlang packages, `fs` and `hpack_erl`, that build with rebar3.
+
+The build inherits the manager's environment. `site/build` reads
+`HUB_DOMAIN` from it for the absolute URLs in the feed and sitemap.
+
+**Not verified.** Gleam honours `XDG_CACHE_HOME` on Linux. On macOS it
+ignores it and uses `~/Library/Caches`.
 
 One pass does the build and the copy in order, so the next build never
 touches the checkout while a copy is still reading it.
@@ -111,7 +123,9 @@ The controller writes to `/var/lib/site`:
 
 It builds the release, then renames a new `current` symlink over the old
 one, then writes `revision` through a temporary file and a rename. It keeps
-the previous release and deletes older ones.
+the previous release and deletes older ones. Releases are copied with `cp
+-R`, because Gleam's simplifile copies drop the executable bit on
+`entrypoint.sh`.
 
 `rootfs/usr/lib/tmpfiles.d/site.conf` creates `/var/lib/site` with mode 2750,
 owned by `hub-ctrl-man` with group `site`. The setgid bit gives every file
