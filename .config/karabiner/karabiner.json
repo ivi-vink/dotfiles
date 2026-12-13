@@ -36,26 +36,25 @@
             "devices": [
                 {
                     "identifiers": {
-                        "is_keyboard": true,
-                        "product_id": 16900,
-                        "vendor_id": 4617
+                        "is_built_in_keyboard": true,
+                        "is_keyboard": true
                     },
                     "simple_modifications": [
                         {
                             "from": { "key_code": "left_command" },
-                            "to": [{ "key_code": "left_command" }]
-                        },
-                        {
-                            "from": { "key_code": "left_option" },
                             "to": [{ "key_code": "left_option" }]
                         },
                         {
+                            "from": { "key_code": "left_option" },
+                            "to": [{ "key_code": "left_command" }]
+                        },
+                        {
                             "from": { "key_code": "right_command" },
-                            "to": [{ "key_code": "right_command" }]
+                            "to": [{ "key_code": "right_option" }]
                         },
                         {
                             "from": { "key_code": "right_option" },
-                            "to": [{ "key_code": "right_option" }]
+                            "to": [{ "key_code": "right_command" }]
                         }
                     ]
                 }
@@ -63,24 +62,6 @@
             "mouse_key": {},
             "name": "Default profile",
             "selected": true,
-            "simple_modifications": [
-                {
-                    "from": { "key_code": "left_command" },
-                    "to": [{ "key_code": "left_option" }]
-                },
-                {
-                    "from": { "key_code": "left_option" },
-                    "to": [{ "key_code": "left_command" }]
-                },
-                {
-                    "from": { "key_code": "right_command" },
-                    "to": [{ "key_code": "right_option" }]
-                },
-                {
-                    "from": { "key_code": "right_option" },
-                    "to": [{ "key_code": "right_command" }]
-                }
-            ],
             "standalone_keys": [],
             "sticky_modifier_keys": [],
             "virtual_hid_keyboard": {

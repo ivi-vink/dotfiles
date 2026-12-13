@@ -31,6 +31,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     export PATH="$brewpath/opt/curl/bin:$PATH"
     export PATH="$HOME/.local/bin/macos.d:$PATH"
     export PATH="$PATH:/Library/TeX/texbin"
+    export PATH="$PATH:/Applications/Xournal++.app/Contents/MacOS"
     export LIBGS="/opt/homebrew/lib/libgs.dylib"
     export SASL_PATH="$brewpath/opt/cyrus-sasl/lib/sasl2:$brewpath/opt/cyrus-sasl-xoauth2/lib/sasl2"
 fi

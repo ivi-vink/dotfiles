@@ -7,7 +7,7 @@ done; unset command
 
 # Verbosity and settings that you pretty much just always are going to want.
 alias \
-	cp="cp -iv" \
+	cp="cp -v" \
 	mv="mv -iv" \
 	rm="rm -vI" \
 	bc="bc -ql" \

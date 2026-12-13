@@ -3,6 +3,7 @@
 (setq ring-bell-function 'ignore)
 (tool-bar-mode -1)
 (menu-bar-mode -1)
+(setq ns-auto-hide-menu-bar t) ; hide the macOS menu bar while Emacs has focus
 (put 'upcase-region 'disabled nil)
 (when (fboundp 'set-scroll-bar-mode) ; absent in builds without X
   (set-scroll-bar-mode nil))
@@ -436,10 +437,15 @@ Skip when there is a default and no input yet, so RET still takes it."
   (add-to-list 'dabbrev-ignored-buffer-modes 'doc-view-mode)
   (add-to-list 'dabbrev-ignored-buffer-modes 'pdf-view-mode)
   (add-to-list 'dabbrev-ignored-buffer-modes 'tags-table-mode)
+  (defvar my-capf-no-dabbrev-modes '(gleam-ts-mode)
+    "Major modes where `cape-dabbrev' is not added to the CAPFs.")
   (defun my-capf-prepend-cape-dabbrev ()
-    "Make `cape-dabbrev` the first CAPF in this buffer."
+    "Make `cape-dabbrev` the first CAPF in this buffer.
+Skipped (only `cape-file' is added) in `my-capf-no-dabbrev-modes'."
     (setq-local completion-at-point-functions
-      (append (list #'cape-file #'cape-dabbrev)
+      (append (if (apply #'derived-mode-p my-capf-no-dabbrev-modes)
+                (list #'cape-file)
+                (list #'cape-file #'cape-dabbrev))
         (remove #'cape-dabbrev completion-at-point-functions))))
   (add-hook 'after-change-major-mode-hook #'my-capf-prepend-cape-dabbrev))
 
